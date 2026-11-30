@@ -5,8 +5,8 @@
 // Overheating (heat.ts): racks heat up and cool down, overheated cycles deal heat damage to their rack, and a module
 // that burns out stops. Command bursts come in through the fits' own stats.
 //
-// Not modelled: ECM and sensor dampening, missile flight time, the tracking of mobile drones (those that
-// keep up land in full), and what a burnt-out passive module (a damage control, a heat sink) took with it.
+// Not modelled: ECM, the tracking of mobile drones (those that keep up land in full), and what a burnt-out passive
+// module (a damage control, a heat sink) took with it.
 
 import type { LayerStats, TacticalModule, WeaponStats } from './fit'
 import { HeatState, type HeatPolicy, type HeatSpec } from './heat.ts'
@@ -114,20 +114,31 @@ export function stackedMultiplier(mods: Tactical[], kind: 'web' | 'paint', d: nu
  * change in %, by falloff and the target's weaponDisruptionResistance (`resist`, 1 = none), strongest first with the
  * stacking penalty, as Pyfa's projected modules. Drones, smartbombs and vorton projectors are left alone.
  */
+type Scripted = Extract<TacticalModule, { kind: 'td' | 'gd' | 'damp' }>
+
+/** The combined multiplier of one bonus (`key`) of e-war modules of a kind at a distance: falloff, resistance, stacking. */
+function bonusMultiplier(mods: Tactical[], kind: Scripted['kind'], key: string, d: number, resist: number): number {
+  const values = mods
+    .filter((m) => m.t.kind === kind)
+    .map((m) => {
+      const t = m.t as Scripted
+      return ((t.bonuses as Record<string, number>)[key] ?? 0) * ewarEfficiency(d, t.range, t.falloff) * resist
+    })
+    .filter((v) => Math.abs(v) > 1e-9)
+    .sort((a, b) => Math.abs(b) - Math.abs(a))
+  return values.reduce((m, v, i) => m * (1 + (v * stackingPenalty(i)) / 100), 1)
+}
+
+/** Targeting under the other ship's sensor dampeners at a distance (`resist`: sensorDampenerResistance, 1 = none). */
+export function dampened<L extends { range: number; scanResolution: number } | undefined>(lock: L, mods: Tactical[], d: number, resist: number): L {
+  if (!lock || resist <= 0 || !mods.some((m) => m.t.kind === 'damp')) return lock
+  return { ...lock, range: lock.range * bonusMultiplier(mods, 'damp', 'lockRange', d, resist), scanResolution: lock.scanResolution * bonusMultiplier(mods, 'damp', 'scanResolution', d, resist) }
+}
+
 export function disrupted<W extends WeaponStats>(w: W, mods: Tactical[], d: number, resist: number): W {
   const kind = w.kind === 'turret' ? 'td' : w.kind === 'missile' ? 'gd' : undefined
-  const list = kind ? mods.filter((m) => m.t.kind === kind) : []
-  if (!list.length || resist <= 0) return w
-  const mult = (key: string): number => {
-    const values = list
-      .map((m) => {
-        const t = m.t as Extract<TacticalModule, { kind: 'td' | 'gd' }>
-        return ((t.bonuses as Record<string, number>)[key] ?? 0) * ewarEfficiency(d, t.range, t.falloff) * resist
-      })
-      .filter((v) => Math.abs(v) > 1e-9)
-      .sort((a, b) => Math.abs(b) - Math.abs(a))
-    return values.reduce((m, v, i) => m * (1 + (v * stackingPenalty(i)) / 100), 1)
-  }
+  if (!kind || resist <= 0 || !mods.some((m) => m.t.kind === kind)) return w
+  const mult = (key: string): number => bonusMultiplier(mods, kind, key, d, resist)
   if (kind === 'td') {
     return { ...w, optimal: w.optimal !== undefined ? w.optimal * mult('range') : undefined, falloff: w.falloff !== undefined ? w.falloff * mult('falloff') : undefined, tracking: w.tracking !== undefined ? w.tracking * mult('tracking') : undefined }
   }
@@ -249,6 +260,8 @@ export interface Combatant {
   neutResist: number
   /** Multiplier on incoming tracking and guidance disruption, 1 = none resisted */
   disruptResist?: number
+  /** Multiplier on incoming sensor dampening, 1 = none resisted */
+  dampResist?: number
   capacity: number
   capRechargeSec: number
   repairers: Repairer[]
@@ -423,6 +436,8 @@ interface State {
   motion?: Motion
   heatPeak: number
   burntAt: Map<number, number>
+  /** Missiles on their way to the other ship: when each lands and its damage */
+  inFlight: { at: number; damage: number[] }[]
 }
 
 const empty = (): SideOutcome => ({ shieldDown: null, armorDown: null, dead: null, dealt: 0, left: { s: 1, a: 1, h: 1, c: 1 }, idle: 0, averageDps: 0 })
@@ -477,7 +492,8 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec, distance: numb
     idleSum: 0,
     heat: c.heat && o.heat && o.heat !== 'off' ? new HeatState(c.heat, o.heat) : undefined,
     heatPeak: 0,
-    burntAt: new Map()
+    burntAt: new Map(),
+    inFlight: []
   }
 }
 
@@ -489,9 +505,9 @@ const repNow = (s: State, r: Repairer) => (hotOf(s, r.index) ? (s.c.heat?.hot.re
 const modNow = (s: State, m: CapModule) => (hotOf(s, m.index) ? (s.c.heat?.hot.modules[m.index] ?? m) : m)
 const tacticalNow = (s: State, t: Tactical & { index: number }): Tactical => (hotOf(s, t.index) ? (s.c.heat?.hot.tactical[t.index] ?? t) : t)
 
-/** The other ship's modules that are running and aimed at this one. */
+/** The other ship's modules that are running and aimed at this one: none before it has a lock. */
 function incoming(them: State): Tactical[] {
-  if (!them.o.useEwar) return []
+  if (!them.o.useEwar || !them.locked) return []
   // A module that draws on the capacitor works only while it's paid for; one that doesn't always works. Burnt out, it doesn't.
   return them.c.tactical.filter((t) => them.mods.find((m) => m.index === t.index)?.on !== false && !burnt(them, t.index)).map((t) => tacticalNow(them, t))
 }
@@ -696,14 +712,16 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         receding
       }
       // A target has to be inside targeting range, and the lock takes its time; losing the range loses the lock.
-      const inLockRange = !me.c.lock || dNow <= me.c.lock.range
-      if (me.c.lock) {
+      // The other ship's sensor dampeners shorten the range and slow the lock.
+      const lock = dampened(me.c.lock, incoming(them), dNow, me.c.dampResist ?? 1)
+      const inLockRange = !lock || dNow <= lock.range
+      if (lock) {
         if (!inLockRange) {
           if (me.lockInRange !== false) log(t, me, 'lockLost')
           me.lockAt = null
           me.locked = false
         } else {
-          me.lockAt ??= t + lockTime(me.c.lock.scanResolution, geo.targetSig)
+          me.lockAt ??= t + lockTime(lock.scanResolution, geo.targetSig)
           if (!me.locked && t + 1e-9 >= me.lockAt) {
             me.locked = true
             log(t, me, 'locked')
@@ -750,7 +768,9 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         // The cycle that ends now was overheated: its heat damage.
         if (!drone && ws.firing) cycledHot(t, me, w.moduleIndex)
         const boost = 1 + ws.spool
-        w.damage.forEach((v, i) => ((hits.get(them) as number[])[i] += v * boost * factor))
+        // Missiles fly to the target: their damage lands after distance / velocity.
+        if (w.kind === 'missile' && w.missileVelocity) me.inFlight.push({ at: t + dNow / w.missileVelocity, damage: w.damage.map((v) => v * boost * factor) })
+        else w.damage.forEach((v, i) => ((hits.get(them) as number[])[i] += v * boost * factor))
         if (w.spoolMax) ws.spool = Math.min(w.spoolMax, ws.spool + (w.spoolPerCycle ?? 0))
         ws.firing = true
         // On time, the cycle keeps its pace between simulation steps; after waiting, it starts again from now.
@@ -773,6 +793,17 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         if (me.inRange === false && anyInReach) log(t, me, 'backInRange')
         me.inRange = anyInReach
       }
+    }
+
+    // ----- Missiles arriving now.
+    for (const [me, them] of pairs) {
+      if (!me.inFlight.length) continue
+      const h = hits.get(them) as number[]
+      me.inFlight = me.inFlight.filter((m) => {
+        if (t + 1e-9 < m.at) return true
+        m.damage.forEach((v, i) => (h[i] += v))
+        return false
+      })
     }
 
     // ----- Modules that aren't weapons: paying for them, and what neuts take.

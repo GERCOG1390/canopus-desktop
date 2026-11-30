@@ -165,6 +165,8 @@ export type TacticalModule =
    */
   | { kind: 'td'; range: number; falloff: number; bonuses: { range: number; falloff: number; tracking: number } }
   | { kind: 'gd'; range: number; falloff: number; bonuses: { velocity: number; flightTime: number; explosionVelocity: number; explosionRadius: number } }
+  /** Sensor dampener: targeting range and scan resolution, each a change in %, with its script loaded */
+  | { kind: 'damp'; range: number; falloff: number; bonuses: { lockRange: number; scanResolution: number } }
   | { kind: 'mwd' | 'ab' }
 
 export interface FitStats {
@@ -202,6 +204,8 @@ export interface FitStats {
     neutResist: number
     /** Multiplier on incoming tracking and guidance disruption (weaponDisruptionResistance), 1 = none resisted */
     disruptResist?: number
+    /** Multiplier on incoming sensor dampening (sensorDampenerResistance), 1 = none resisted */
+    dampResist?: number
     /** A running Reactive Armor Hardener, for the combat timeline */
     rah?: { index: number; cycle: number; shift: number; start: number[]; rest: number[]; peers: number[][] }
     /** An assault damage control fitted (not offline): whether it is switched on in these figures, how long it runs, s, the wait after, s, and its capacitor cost, GJ */

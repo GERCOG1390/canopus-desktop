@@ -3,7 +3,7 @@
 
 import type { AppliedWeapon, CombatDirection, CombatEffect, CombatPilot, CombatResult, CombatScenario, CombatSideInfo } from '../../shared/combat'
 import { fightProblems, rate, searchAdvice, type Candidate, type CombatAdvice, type Rated } from '../../shared/combatAdvice'
-import { application, dependsOnStayingAway, disrupted, ewarEfficiency, isSentry, runTimeline, stackingPenalty, type Combatant, type Geometry, type Orders, type Tactical, type Timeline } from '../../shared/combatTimeline'
+import { application, dampened, dependsOnStayingAway, disrupted, ewarEfficiency, isSentry, runTimeline, stackingPenalty, type Combatant, type Geometry, type Orders, type Tactical, type Timeline } from '../../shared/combatTimeline'
 import type { FitStats, TacticalModule } from '../../shared/fit'
 import type { HeatModule, HeatPolicy } from '../../shared/heat.ts'
 import { chargesFor } from '../sde'
@@ -155,18 +155,20 @@ function drains(mods: Tactical[], kind: 'neut' | 'nos', d: number): CombatEffect
 }
 
 /**
- * Tracking and guidance disruptors in reach, one line per module type; value is the strongest change it makes (range,
- * tracking, flight or explosion, by its script), %, after falloff, stacking and the target's resistance.
+ * Tracking and guidance disruptors and sensor dampeners in reach, one line per module type; value is the strongest
+ * change it makes (range, tracking, flight, explosion, targeting range or scan resolution, by its script), %, after
+ * falloff, stacking and the target's resistance.
  */
-function disruptions(mods: Tactical[], d: number, resist: number): CombatEffect[] {
+function disruptions(mods: Tactical[], d: number, resist: number, dampResist: number): CombatEffect[] {
   const byType = new Map<number, { e: CombatEffect; bonuses: Record<string, number[]> }>()
   for (const m of mods) {
-    if (m.t.kind !== 'td' && m.t.kind !== 'gd') continue
+    if (m.t.kind !== 'td' && m.t.kind !== 'gd' && m.t.kind !== 'damp') continue
     const efficiency = ewarEfficiency(d, m.t.range, m.t.falloff)
-    if (efficiency <= 0.001 || resist <= 0) continue
+    const r = m.t.kind === 'damp' ? dampResist : resist
+    if (efficiency <= 0.001 || r <= 0) continue
     const hit = byType.get(m.typeId) ?? { e: { kind: m.t.kind, typeId: m.typeId, count: 0, value: 0, efficiency, range: m.t.range, falloff: m.t.falloff }, bonuses: {} }
     hit.e.count++
-    for (const [k, v] of Object.entries(m.t.bonuses)) (hit.bonuses[k] ??= []).push(v * efficiency * resist)
+    for (const [k, v] of Object.entries(m.t.bonuses)) (hit.bonuses[k] ??= []).push(v * efficiency * r)
     byType.set(m.typeId, hit)
   }
   return [...byType.values()].map(({ e, bonuses }) => {
@@ -294,7 +296,14 @@ function sideState(me: Side, them: Side, d: number, wantProp: boolean | undefine
   // Their tracking and guidance disruptors on my weapons (a copy: the side's stats are cached).
   const resist = own.defense.disruptResist ?? 1
   const disrupting = ewar.some((m) => m.t.kind === 'td' || m.t.kind === 'gd')
-  const stats: FitStats = disrupting ? { ...own, offense: { ...own.offense, weapons: own.offense.weapons.map((w) => disrupted(w, ewar, d, resist)) } } : own
+  const dampResist = own.defense.dampResist ?? 1
+  const damping = ewar.some((m) => m.t.kind === 'damp')
+  let stats: FitStats = disrupting ? { ...own, offense: { ...own.offense, weapons: own.offense.weapons.map((w) => disrupted(w, ewar, d, resist)) } } : own
+  // Their sensor dampeners on my targeting.
+  if (damping) {
+    const lock = dampened({ range: own.targeting.maxRange, scanResolution: own.targeting.scanResolution }, ewar, d, dampResist)
+    stats = { ...stats, targeting: { ...stats.targeting, maxRange: lock.range, scanResolution: lock.scanResolution } }
+  }
   const web = stacked(ewar, 'web', d)
   const paint = stacked(ewar, 'paint', d)
   const maxVelocity = stats.navigation.maxVelocity
@@ -307,7 +316,7 @@ function sideState(me: Side, them: Side, d: number, wantProp: boolean | undefine
     webbedVelocity,
     speed: Math.min(speed, webbedVelocity),
     signature: sigOverride ?? stats.navigation.signatureRadius * paint.mult,
-    effects: [...web.effects, ...paint.effects, ...scrams, ...tackle(ewar, 'point', d), ...drains(ewar, 'neut', d), ...drains(ewar, 'nos', d), ...disruptions(ewar, d, resist)]
+    effects: [...web.effects, ...paint.effects, ...scrams, ...tackle(ewar, 'point', d), ...drains(ewar, 'neut', d), ...drains(ewar, 'nos', d), ...disruptions(ewar, d, resist, dampResist)]
   }
 }
 
@@ -342,6 +351,7 @@ function combatant(side: Side, propWanted: boolean): Combatant {
     shieldRechargeSec: d.shieldRechargeSec,
     neutResist: d.neutResist,
     disruptResist: d.disruptResist,
+    dampResist: d.dampResist,
     capacity: base.capacitor.capacity,
     capRechargeSec: base.capacitor.rechargeSec,
     repairers: d.repairers.map((r) => ({ ...r, need: need(r.index) })),

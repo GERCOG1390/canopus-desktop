@@ -3198,6 +3198,111 @@
     0.6,
     0.6
    ]
+  },
+  "Golden armor AC damp range": {
+   "problems": 0,
+   "cpu": 296,
+   "power": 844.4,
+   "dps": 283.87,
+   "dpsReload": 277.3,
+   "volley": 998.06,
+   "droneDps": 0,
+   "weapons": [
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    },
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    },
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    },
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    }
+   ],
+   "hp": {
+    "shield": 1875,
+    "armor": 7984.59,
+    "hull": 1875
+   },
+   "resist": {
+    "shield": [
+     12.5,
+     30,
+     47.5,
+     56.25
+    ],
+    "armor": [
+     74.5,
+     58.56,
+     52.19,
+     42.63
+    ],
+    "hull": [
+     59.8,
+     59.8,
+     59.8,
+     59.8
+    ]
+   },
+   "ehp": 26175,
+   "shieldBoost": 0,
+   "armorRepair": 0,
+   "passiveRegen": 5,
+   "cap": {
+    "capacity": 1593.75,
+    "rechargeSec": 318.75,
+    "use": 6.6,
+    "stable": true,
+    "level": 0.712,
+    "lasts": null
+   },
+   "nav": {
+    "speed": 628.01,
+    "align": 9.58,
+    "sig": 125,
+    "warp": 4
+   },
+   "lock": {
+    "range": 62500,
+    "scan": 362.5,
+    "targets": 6,
+    "sensor": 18
+   },
+   "heat": [
+    4.28,
+    2.55,
+    3.75,
+    0.6,
+    0.6,
+    0.6,
+    0.6
+   ]
   }
  },
  "fights": {
@@ -3252,7 +3357,7 @@
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.34,
+     "h": 0.333,
      "c": 0.917
     },
     "burnt": 0
@@ -3261,7 +3366,7 @@
     "shieldDown": 7,
     "armorDown": 10.2,
     "dead": 14.2,
-    "dealt": 1512,
+    "dealt": 1515,
     "left": {
      "s": 0,
      "a": 0,
@@ -3282,17 +3387,17 @@
   },
   "Merlin vs Kestrel, Kestrel kites at 15 km": {
    "winner": "b",
-   "end": 135.8,
+   "end": 138.8,
    "a": {
-    "shieldDown": 103.6,
-    "armorDown": 111,
-    "dead": 135.8,
-    "dealt": 329,
+    "shieldDown": 106.6,
+    "armorDown": 114,
+    "dead": 138.8,
+    "dealt": 335,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.86
+     "c": 0.867
     },
     "burnt": 0
    },
@@ -3305,17 +3410,17 @@
      "s": 0.941,
      "a": 1,
      "h": 1,
-     "c": 0.951
+     "c": 0.956
     },
     "burnt": 0
    },
    "events": [
     "2.4 b locked",
     "2.6 a locked",
-    "103.6 a shieldDown",
-    "111.0 a armorDown",
+    "106.6 a shieldDown",
+    "114.0 a armorDown",
     "123.2 b reload",
-    "135.8 a dead"
+    "138.8 a dead"
    ]
   },
   "Tristan vs Punisher brawl": {
@@ -3338,7 +3443,7 @@
     "shieldDown": 7.4,
     "armorDown": 43.8,
     "dead": 51.8,
-    "dealt": 778,
+    "dealt": 777,
     "left": {
      "s": 0,
      "a": 0,
@@ -3363,10 +3468,10 @@
     "shieldDown": 7.4,
     "armorDown": null,
     "dead": null,
-    "dealt": 11751,
+    "dealt": 11752,
     "left": {
      "s": 0,
-     "a": 0.451,
+     "a": 0.456,
      "h": 1,
      "c": 0.043
     },
@@ -3376,7 +3481,7 @@
     "shieldDown": 6.6,
     "armorDown": 36.8,
     "dead": 43.4,
-    "dealt": 7672,
+    "dealt": 7661,
     "left": {
      "s": 0,
      "a": 0,
@@ -3404,7 +3509,7 @@
     "shieldDown": 104,
     "armorDown": 116,
     "dead": 128,
-    "dealt": 11602,
+    "dealt": 10969,
     "left": {
      "s": 0,
      "a": 0,
@@ -3414,23 +3519,23 @@
     "burnt": 0
    },
    "b": {
-    "shieldDown": 11.8,
-    "armorDown": 48.4,
+    "shieldDown": 16.4,
+    "armorDown": 53,
     "dead": null,
     "dealt": 18684,
     "left": {
      "s": 0,
-     "a": 0,
-     "h": 0.619,
-     "c": 0.074
+     "a": 0.062,
+     "h": 0.81,
+     "c": 0.054
     },
     "burnt": 0
    },
    "events": [
     "2.0 b locked",
     "3.8 a locked",
-    "11.8 b shieldDown",
-    "48.4 b armorDown",
+    "16.4 b shieldDown",
+    "53.0 b armorDown",
     "53.6 a reload",
     "104.0 a shieldDown",
     "116.0 a armorDown",
@@ -3444,7 +3549,7 @@
     "shieldDown": 130.8,
     "armorDown": 142,
     "dead": 160,
-    "dealt": 31057,
+    "dealt": 31059,
     "left": {
      "s": 0,
      "a": 0,
@@ -3454,14 +3559,14 @@
     "burnt": 0
    },
    "b": {
-    "shieldDown": 123.6,
-    "armorDown": 143.8,
+    "shieldDown": 124.4,
+    "armorDown": 144.6,
     "dead": null,
     "dealt": 34672,
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.266,
+     "h": 0.262,
      "c": 0.01
     },
     "burnt": 0
@@ -3471,10 +3576,10 @@
     "2.6 a locked",
     "100.0 a capEmpty",
     "104.6 a propBlocked",
-    "123.6 b shieldDown",
+    "124.4 b shieldDown",
     "130.8 a shieldDown",
     "142.0 a armorDown",
-    "143.8 b armorDown",
+    "144.6 b armorDown",
     "146.2 b capEmpty",
     "149.8 a propBlocked",
     "160.0 a dead"
@@ -3482,9 +3587,9 @@
   },
   "Brutix (RAH, cap booster) vs Omen": {
    "winner": "a",
-   "end": 45.6,
+   "end": 43.2,
    "a": {
-    "shieldDown": 18.8,
+    "shieldDown": 18,
     "armorDown": null,
     "dead": null,
     "dealt": 15748,
@@ -3492,35 +3597,33 @@
      "s": 0,
      "a": 0.975,
      "h": 1,
-     "c": 0.654
+     "c": 0.707
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 8.8,
-    "armorDown": 39.6,
-    "dead": 45.6,
-    "dealt": 6807,
+    "shieldDown": 6.4,
+    "armorDown": 38.4,
+    "dead": 43.2,
+    "dealt": 6679,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.75
+     "c": 0.754
     },
     "burnt": 0
    },
    "events": [
-    "0.0 a propBlocked",
-    "0.0 b propBlocked",
-    "2.6 b locked",
-    "2.8 a propBlocked",
-    "5.6 a locked",
-    "5.8 b propBlocked",
-    "8.8 b shieldDown",
-    "18.8 a shieldDown",
-    "27.0 a capBoosterReload",
-    "39.6 b armorDown",
-    "45.6 b dead"
+    "1.8 b locked",
+    "2.0 a propBlocked",
+    "3.2 a locked",
+    "3.4 b propBlocked",
+    "6.4 b shieldDown",
+    "18.0 a shieldDown",
+    "26.2 a capBoosterReload",
+    "38.4 b armorDown",
+    "43.2 b dead"
    ]
   },
   "Gila vs Ishtar, drones": {
@@ -3605,30 +3708,30 @@
   },
   "Tengu vs Cerberus": {
    "winner": "a",
-   "end": 225.8,
+   "end": 228.2,
    "a": {
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 19958,
+    "dealt": 19956,
     "left": {
-     "s": 0.173,
+     "s": 0.171,
      "a": 1,
      "h": 1,
-     "c": 0.005
+     "c": 0
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 205.8,
-    "armorDown": 214.6,
-    "dead": 225.8,
-    "dealt": 25350,
+    "shieldDown": 208.2,
+    "armorDown": 217,
+    "dead": 228.2,
+    "dealt": 25426,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.426
+     "c": 0.456
     },
     "burnt": 0
    },
@@ -3637,10 +3740,10 @@
     "3.0 a locked",
     "148.6 a reload",
     "176.6 b reload",
-    "205.8 b shieldDown",
-    "214.6 b armorDown",
+    "208.2 b shieldDown",
+    "217.0 b armorDown",
     "220.0 a capEmpty",
-    "225.8 b dead"
+    "228.2 b dead"
    ]
   },
   "Blaster Thorax vs Rupture with a tracking disruptor (range script) at 6 km": {
@@ -3719,6 +3822,74 @@
     "47.0 a capEmpty",
     "67.2 a armorDown",
     "77.8 a dead"
+   ]
+  },
+  "Caracal at 45 km vs Rupture with a sensor dampener (targeting range script)": {
+   "winner": null,
+   "end": 60,
+   "a": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 0,
+    "left": {
+     "s": 1,
+     "a": 1,
+     "h": 1,
+     "c": 0.406
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 0,
+    "left": {
+     "s": 1,
+     "a": 1,
+     "h": 1,
+     "c": 0.853
+    },
+    "burnt": 0
+   },
+   "events": [
+    "2.0 b locked",
+    "2.2 a lockLost"
+   ]
+  },
+  "Caracal at 45 km vs the same Rupture, its e-war off": {
+   "winner": null,
+   "end": 60,
+   "a": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 0,
+    "left": {
+     "s": 1,
+     "a": 1,
+     "h": 1,
+     "c": 0.406
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 0,
+    "left": {
+     "s": 1,
+     "a": 1,
+     "h": 1,
+     "c": 0.917
+    },
+    "burnt": 0
+   },
+   "events": [
+    "2.0 b locked",
+    "4.0 a locked"
    ]
   }
  }

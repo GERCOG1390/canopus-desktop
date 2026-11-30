@@ -996,7 +996,8 @@ const EFFECT_NAMES: Record<CombatEffect['kind'], string> = {
   neut: 'Нейтрализатор',
   nos: 'Носферату',
   td: 'Трекинг-дизраптор',
-  gd: 'Гайденс-дизраптор'
+  gd: 'Гайденс-дизраптор',
+  damp: 'Сенсорный демпфер'
 }
 
 /** Propulsion and EWAR switches of a side, and what the other side's modules do to it right now. */
@@ -1016,7 +1017,7 @@ function Tactics({ info, ewar, onProp, onEwar, own }: { info: CombatSideInfo; ew
       {info.hasEwar && (
         <label className="check">
           <input type="checkbox" checked={ewar} onChange={(e) => onEwar(e.target.checked)} />
-          {`${own} сетки, подсветка, скрамблеры, нейты и дизрапторы включены`}
+          {`${own} сетки, подсветка, скрамблеры, нейты, дизрапторы и демпферы включены`}
         </label>
       )}
       {info.effects.length > 0 && (
@@ -1044,6 +1045,8 @@ function EffectLine({ e }: { e: CombatEffect }) {
             ? `${n1(e.value)}% ${translate('дальности или наводки турелей')}`
             : e.kind === 'gd'
               ? `${n1(e.value)}% ${translate('полёта или взрыва ракет')}`
+              : e.kind === 'damp'
+                ? `${n1(e.value)}% ${translate('дальности или скорости захвата цели')}`
               : translate(e.kind === 'scram' ? 'варп и MWD заблокированы' : 'варп заблокирован')
   return (
     <li className={e.kind === 'paint' ? '' : 'bad'}>

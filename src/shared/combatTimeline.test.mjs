@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { frameAt, lockTime, adaptRah, application, dependsOnStayingAway, applyDamage, disrupted, isSentry, rahResist, recharge, runTimeline, stackedMultiplier, TIMELINE_MAX_SEC, turretMultiplier } from './combatTimeline.ts'
+import { frameAt, lockTime, adaptRah, application, dependsOnStayingAway, applyDamage, dampened, disrupted, isSentry, rahResist, recharge, runTimeline, stackedMultiplier, TIMELINE_MAX_SEC, turretMultiplier } from './combatTimeline.ts'
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`)
 const layer = (hp, r = 0) => ({ hp, resist: [r, r, r, r], ehp: hp })
@@ -769,4 +769,57 @@ test('in the fight, a disruptor on the other ship takes a gunboat out of its ran
   // Switched off (no e-war used), it no longer counts.
   const off = run(shooter, ship({ hull: layer(1e6), tactical: [{ ...tdRange, index: 0 }] }), {}, { useEwar: false }, 11000)
   close(dealt(off), dealt(free))
+})
+
+// ---------- Sensor dampeners and missile flight
+
+// Sensor Dampener II with a targeting range script, and one with a scan resolution script.
+const dampRange = { typeId: 1969, t: { kind: 'damp', range: 30000, falloff: 60000, bonuses: { lockRange: -30, scanResolution: 0 } } }
+const dampScan = { typeId: 1969, t: { kind: 'damp', range: 30000, falloff: 60000, bonuses: { lockRange: 0, scanResolution: -30 } } }
+
+test('a sensor dampener cuts targeting range or scan resolution, stacked, by falloff and resistance', () => {
+  const lock = { range: 50000, scanResolution: 400 }
+  close(dampened(lock, [dampRange], 1000, 1).range, 35000)
+  close(dampened(lock, [dampRange], 1000, 1).scanResolution, 400)
+  close(dampened(lock, [dampScan, dampScan], 1000, 1).scanResolution, 400 * 0.7 * (1 - 0.3 * Math.exp(-((1 / 2.67) ** 2))))
+  close(dampened(lock, [dampRange], 30000 + 60000, 1).range, 50000 * (1 - 0.3 * 0.5))
+  close(dampened(lock, [dampRange], 1000, 0).range, 50000)
+  assert.equal(dampened(undefined, [dampRange], 1000, 1), undefined)
+})
+
+test('in the fight, a dampened ship can’t lock what it could, and a slower scan locks later', () => {
+  // Lock range 20 km at 18 km: fine; damped to 14 km, no lock, no shot.
+  const shooter = ship({ weapons: [gun()], lock: { range: 20000, scanResolution: 400 } })
+  const target = (o = {}) => ship({ hull: layer(1e6), off: { maxVelocity: 0, signature: 100, alignSec: 1 }, ...o })
+  const free = run(shooter, target(), {}, {}, 18000)
+  const damped = run(shooter, target({ tactical: [{ ...dampRange, index: 0 }] }), {}, {}, 18000)
+  assert.ok(free.a.dealt > 0)
+  assert.equal(damped.a.dealt, 0)
+  // Scan resolution cut by 30%: the lock takes 1/0.7 as long.
+  const lockedAt = (tl) => tl.events.find((e) => e.side === 'a' && e.kind === 'locked').t
+  const slow = run(shooter, target({ tactical: [{ ...dampScan, index: 0 }] }), {}, {}, 5000)
+  const fast = run(shooter, target(), {}, {}, 5000)
+  assert.ok(lockedAt(slow) > lockedAt(fast) * 1.3, `${lockedAt(slow)} vs ${lockedAt(fast)}`)
+})
+
+test('missiles fly: their damage lands after the flight, a gun’s at once', () => {
+  // The same volley from 10 km: a gun kills a 100 HP hull at once, a 1000 m/s missile ten seconds later.
+  const missile = gun({ kind: 'missile', optimal: 50000, missileVelocity: 1000, explosionRadius: 0, explosionVelocity: 0, damage: [100, 0, 0, 0] })
+  const target = () => ship({ hull: layer(100), off: { maxVelocity: 0, signature: 100, alignSec: 1 } })
+  const byGun = run(ship({ weapons: [gun({ damage: [100, 0, 0, 0] })] }), target(), {}, {}, 10000)
+  const byMissile = run(ship({ weapons: [missile] }), target(), {}, {}, 10000)
+  assert.ok(byGun.b.dead !== null && byGun.b.dead < 0.5)
+  close(byMissile.b.dead, 10, 0.21)
+  // A missile already in flight still lands if its launcher's ship dies meanwhile: the kill stands.
+  assert.equal(byMissile.winner, 'a')
+})
+
+test('e-war needs a lock: a ship still locking can’t damp, web or disrupt yet', () => {
+  // The dampening ship locks slowly (scan resolution 10 mm); the other one locks in a few seconds, undamped.
+  const target = ship({ hull: layer(1e6), lock: { range: 1e6, scanResolution: 10 }, tactical: [{ ...dampScan, index: 0 }], modules: [{ index: 0, need: 0, cycle: 5 }] })
+  const shooter = ship({ weapons: [gun()], lock: { range: 1e6, scanResolution: 400 } })
+  const free = run(shooter, ship({ hull: layer(1e6) }), {}, {}, 5000)
+  const tl = run(shooter, target, {}, {}, 5000)
+  const lockedAt = (x) => x.events.find((e) => e.side === 'a' && e.kind === 'locked').t
+  close(lockedAt(tl), lockedAt(free), 0.21)
 })
