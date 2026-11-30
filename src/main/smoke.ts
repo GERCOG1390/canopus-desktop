@@ -100,9 +100,9 @@ export async function runSmoke(dir: string, hooks: { main: () => BrowserWindow |
       errors = []
     }
 
-    const navCount = (await main.webContents.executeJavaScript(`document.querySelectorAll('.sidebar button.nav:not([title])').length`)) as number
+    const navCount = (await main.webContents.executeJavaScript(`document.querySelectorAll('.sidebar button.nav[data-page]').length`)) as number
     for (let n = 0; n < navCount; n++) {
-      const section = (await main.webContents.executeJavaScript(click('.sidebar button.nav:not([title])', n))) as string | null
+      const section = (await main.webContents.executeJavaScript(click('.sidebar button.nav[data-page]', n))) as string | null
       if (!section) continue
       await shot(main, section)
       // Every tab of the section, and the sub-tabs of grouped ones.

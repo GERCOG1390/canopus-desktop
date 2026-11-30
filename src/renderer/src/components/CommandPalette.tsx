@@ -1,5 +1,6 @@
 // Ctrl+K: jump to a section, run a command or open any item's Show Info from one field.
 
+import type { GameIconName } from './GameIcon'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApp, useLang, type PageId } from '../AppContext'
 import { translate } from '../i18n'
@@ -15,6 +16,10 @@ export interface NavPage {
   label: string
   group: string
   icon: GlyphName
+  /** The game's window icon for the sidebar */
+  game?: GameIconName
+  /** What the page holds, shown on hover in the sidebar */
+  hint?: string
 }
 
 interface Entry {

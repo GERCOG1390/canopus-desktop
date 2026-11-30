@@ -3,6 +3,7 @@ import { AppProvider, useApp, type PageId } from './AppContext'
 import { CharacterProvider } from './CharacterContext'
 import { CommandPalette, type NavPage } from './components/CommandPalette'
 import { BrandMark, Glyph, type GlyphName } from './components/Glyph'
+import { GameIcon } from './components/GameIcon'
 import { InfoProvider } from './components/InfoContext'
 import { InfoPanel } from './components/InfoPanel'
 import { ReloginGate } from './components/ReloginGate'
@@ -30,18 +31,18 @@ import SettingsPage from './pages/SettingsPage'
 import StreamPage from './pages/StreamPage'
 
 const PAGES: (NavPage & { render: () => ReactNode })[] = [
-  { id: 'character', label: 'Персонаж', group: 'Пилот', icon: 'character', render: () => <CharacterPage /> },
-  { id: 'mail', label: 'Почта', group: 'Пилот', icon: 'mail', render: () => <MailPage /> },
-  { id: 'fleet', label: 'Флот', group: 'Пилот', icon: 'fleet', render: () => <FleetPage /> },
-  { id: 'intel', label: 'Разведка', group: 'Бой', icon: 'intel', render: () => <IntelPage /> },
-  { id: 'fitting', label: 'Фитинг', group: 'Бой', icon: 'fitting', render: () => <FittingPage /> },
-  { id: 'pvp', label: 'PvP', group: 'Бой', icon: 'pvp', render: () => <PvpPage /> },
-  { id: 'market', label: 'Рынок', group: 'Экономика', icon: 'market', render: () => <MarketPage /> },
-  { id: 'industry', label: 'Индустрия', group: 'Экономика', icon: 'industry', render: () => <IndustryPage /> },
-  { id: 'map', label: 'Карта', group: 'Космос', icon: 'map', render: () => <MapPage /> },
-  { id: 'activities', label: 'Активности', group: 'Космос', icon: 'activities', render: () => <ActivitiesPage /> },
-  { id: 'stream', label: 'Стрим', group: '', icon: 'stream', render: () => <StreamPage /> },
-  { id: 'settings', label: 'Настройки', group: '', icon: 'settings', render: () => <SettingsPage /> }
+  { id: 'character', label: 'Персонаж', group: 'Пилот', icon: 'character', game: 'charactersheet', hint: 'Навыки и план, импланты и клоны, корабль и фиты, ассеты, чертежи, кошелёк, контракты, контакты, репутация, календарь', render: () => <CharacterPage /> },
+  { id: 'mail', label: 'Почта', group: 'Пилот', icon: 'mail', game: 'evemail', hint: 'Письма персонажей, новое письмо', render: () => <MailPage /> },
+  { id: 'fleet', label: 'Флот', group: 'Пилот', icon: 'fleet', game: 'fleet', hint: 'Состав флота, доктрины', render: () => <FleetPage /> },
+  { id: 'intel', label: 'Разведка', group: 'Бой', icon: 'intel', game: 'shipscan', hint: 'Local, D-scan, состав флота противника, каналы разведки, радар убийств', render: () => <IntelPage /> },
+  { id: 'fitting', label: 'Фитинг', group: 'Бой', icon: 'fitting', game: 'fitting', hint: 'Фиты и характеристики как в Pyfa, инструменты, сохранение в игру, EFT, мультипокупка', render: () => <FittingPage /> },
+  { id: 'pvp', label: 'PvP', group: 'Бой', icon: 'pvp', game: 'killreport', hint: 'Киллборд пилота, разбор боя и логов, войны', render: () => <PvpPage /> },
+  { id: 'market', label: 'Рынок', group: 'Экономика', icon: 'market', game: 'market', hint: 'Цены, мои ордера, оценка лута, оповещения, арбитраж, LP-магазин, контракты, инжекторы', render: () => <MarketPage /> },
+  { id: 'industry', label: 'Индустрия', group: 'Экономика', icon: 'industry', game: 'industry', hint: 'Калькулятор производства, цепочки, инвенция, работы, планетарка, структуры, луны', render: () => <IndustryPage /> },
+  { id: 'map', label: 'Карта', group: 'Космос', icon: 'map', game: 'map', hint: 'Галактика в 3D, маршрут, перевозка, прыжки капиталов, Thera и Turnur, вормхолы', render: () => <MapPage /> },
+  { id: 'activities', label: 'PvE', group: 'Космос', icon: 'activities', game: 'theagency', hint: 'Агенты, миссии, сигнатуры, крабинг, добыча, абиссы, мутаплазмиды, кампании, фриланс', render: () => <ActivitiesPage /> },
+  { id: 'stream', label: 'Стрим', group: '', icon: 'stream', game: 'loudspeaker_icon', render: () => <StreamPage /> },
+  { id: 'settings', label: 'Настройки', group: '', icon: 'settings', game: 'settings', render: () => <SettingsPage /> }
 ]
 const GROUPS = ['Пилот', 'Бой', 'Экономика', 'Космос']
 
@@ -185,10 +186,14 @@ function DangerToast() {
 function NavButton({ p, badge, danger }: { p: NavPage; badge?: ReactNode; danger?: boolean }) {
   const { page, navigate } = useApp()
   return (
-    <button className={p.id === page ? 'nav active' : 'nav'} aria-current={p.id === page ? 'page' : undefined} onClick={() => navigate(p.id)}>
-      <span className="nav-icon">
-        <Glyph name={p.icon as GlyphName} />
-      </span>
+    <button
+      className={p.id === page ? 'nav active' : 'nav'}
+      data-page={p.id}
+      aria-current={p.id === page ? 'page' : undefined}
+      title={p.hint ? translate(p.hint) : undefined}
+      onClick={() => navigate(p.id)}
+    >
+      <span className="nav-icon">{p.game ? <GameIcon name={p.game} /> : <Glyph name={p.icon as GlyphName} />}</span>
       {p.label}
       {badge !== undefined && badge !== null && badge !== 0 && <span className={danger ? 'nav-badge danger' : 'nav-badge'}>{badge}</span>}
     </button>
@@ -242,9 +247,13 @@ function Shell() {
               <NavButton key={p.id} p={p} badge={p.id === 'intel' ? dangerous : undefined} danger />
             ))}
             {g === 'Бой' && (
-              <button className="nav" title="Открывается отдельным окном" onClick={() => void window.api.combat.open()}>
+              <button
+                className="nav"
+                title={translate('Бой по секундам: ваш фит против любого — из игры, EFT, киллмейла или пилота. Открывается отдельным окном')}
+                onClick={() => void window.api.combat.open()}
+              >
                 <span className="nav-icon">
-                  <Glyph name="swords" />
+                  <GameIcon name="provinggrounds" />
                 </span>
                 Симуляция боя
               </button>
