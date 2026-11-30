@@ -68,6 +68,7 @@ function page({ file, title, description, body, current = file }) {
 <link rel="stylesheet" href="assets/site.css" />
 <link rel="stylesheet" href="assets/mark.css" />
 <script src="assets/site.js" defer></script>
+<script data-goatcounter="https://gercog1390.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -711,7 +712,7 @@ files['privacy.html'] = page({
       <tr><td>Discord — only if you add a webhook</td><td>Posting your intel and price alerts to your channel</td></tr>
     </table>
     <h2>This website</h2>
-    <p>The site is hosted on GitHub Pages; GitHub may log visits as described in its privacy statement. To show the latest version and the list of changes, your browser asks GitHub’s public API about releases. The site uses no cookies, analytics or trackers, and its fonts are served from the site itself.</p>
+    <p>The site is hosted on GitHub Pages; GitHub may log visits as described in its privacy statement. To show the latest version and the list of changes, your browser asks GitHub’s public API about releases. The site counts visits with <a href="https://www.goatcounter.com">GoatCounter</a>, without cookies: the page, the site you came from, your browser, screen size and country. It doesn’t store your IP address or follow you across sites, and the Canopus app itself sends nothing. The site’s fonts are served from the site itself.</p>
     <h2>Questions</h2>
     <p>Ask in <a href="${REPO}/discussions">Discussions</a>.</p>
   </div></div>
