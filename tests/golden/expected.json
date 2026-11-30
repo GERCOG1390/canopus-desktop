@@ -1,5 +1,5 @@
 {
- "sde": 3698585,
+ "sde": 3754864,
  "fits": {
   "Golden AC tackle": {
    "problems": 0,
@@ -3093,6 +3093,111 @@
     "sensor": 46.8
    },
    "heat": []
+  },
+  "Golden armor AC TD": {
+   "problems": 0,
+   "cpu": 302,
+   "power": 844.4,
+   "dps": 283.87,
+   "dpsReload": 277.3,
+   "volley": 998.06,
+   "droneDps": 0,
+   "weapons": [
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    },
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    },
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    },
+    {
+     "kind": "turret",
+     "dps": 70.97,
+     "optimal": 1500,
+     "falloff": 13545,
+     "tracking": 58.08,
+     "er": null,
+     "ev": null
+    }
+   ],
+   "hp": {
+    "shield": 1875,
+    "armor": 7984.59,
+    "hull": 1875
+   },
+   "resist": {
+    "shield": [
+     12.5,
+     30,
+     47.5,
+     56.25
+    ],
+    "armor": [
+     74.5,
+     58.56,
+     52.19,
+     42.63
+    ],
+    "hull": [
+     59.8,
+     59.8,
+     59.8,
+     59.8
+    ]
+   },
+   "ehp": 26175,
+   "shieldBoost": 0,
+   "armorRepair": 0,
+   "passiveRegen": 5,
+   "cap": {
+    "capacity": 1593.75,
+    "rechargeSec": 318.75,
+    "use": 5.25,
+    "stable": true,
+    "level": 0.776,
+    "lasts": null
+   },
+   "nav": {
+    "speed": 628.01,
+    "align": 9.58,
+    "sig": 125,
+    "warp": 4
+   },
+   "lock": {
+    "range": 62500,
+    "scan": 362.5,
+    "targets": 6,
+    "sensor": 18
+   },
+   "heat": [
+    4.28,
+    2.55,
+    3.75,
+    0.6,
+    0.6,
+    0.6,
+    0.6
+   ]
   }
  },
  "fights": {
@@ -3536,6 +3641,84 @@
     "214.6 b armorDown",
     "220.0 a capEmpty",
     "225.8 b dead"
+   ]
+  },
+  "Blaster Thorax vs Rupture with a tracking disruptor (range script) at 6 km": {
+   "winner": "b",
+   "end": 88.2,
+   "a": {
+    "shieldDown": 7.4,
+    "armorDown": 74.2,
+    "dead": 88.2,
+    "dealt": 4433,
+    "left": {
+     "s": 0,
+     "a": 0,
+     "h": 0,
+     "c": 0.002
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": 29.4,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 11022,
+    "left": {
+     "s": 0,
+     "a": 0.693,
+     "h": 1,
+     "c": 0.842
+    },
+    "burnt": 0
+   },
+   "events": [
+    "3.8 a locked",
+    "3.8 b locked",
+    "7.4 a shieldDown",
+    "29.4 b shieldDown",
+    "54.8 a capEmpty",
+    "74.2 a armorDown",
+    "88.2 a dead"
+   ]
+  },
+  "Blaster Thorax vs the same Rupture without e-war at 6 km": {
+   "winner": "b",
+   "end": 77.8,
+   "a": {
+    "shieldDown": 7.4,
+    "armorDown": 67.2,
+    "dead": 77.8,
+    "dealt": 7460,
+    "left": {
+     "s": 0,
+     "a": 0,
+     "h": 0,
+     "c": 0.001
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": 14.4,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 10064,
+    "left": {
+     "s": 0,
+     "a": 0.306,
+     "h": 1,
+     "c": 0.911
+    },
+    "burnt": 0
+   },
+   "events": [
+    "3.8 a locked",
+    "3.8 b locked",
+    "7.4 a shieldDown",
+    "14.4 b shieldDown",
+    "47.0 a capEmpty",
+    "67.2 a armorDown",
+    "77.8 a dead"
    ]
   }
  }

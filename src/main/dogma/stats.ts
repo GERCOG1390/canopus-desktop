@@ -552,7 +552,8 @@ export function calculate(db: SdeDb, spec: FitSpec, skills: SkillSource, extraSh
       repairers,
       rah,
       adc,
-      neutResist: a(ship, ATTR_NEUT_RESIST) || 1
+      neutResist: a(ship, ATTR_NEUT_RESIST) || 1,
+      disruptResist: a(ship, ATTR_DISRUPT_RESIST) || 1
     },
     capacitor: { capacity, rechargeSec, usePerSecond: usePerSecond + neutPerSec, ...capacitor, onCharges: moduleResults.some((r) => r.capPerSecond < 0) },
     offense: {
@@ -623,6 +624,10 @@ function tacticalOf(dogma: Dogma, m: Item): TacticalModule | undefined {
       return { kind: 'neut', amount: a(TA.neutAmount), range: a(TA.range), falloff: a(TA.falloffEff), cycle: cycleAndCap(dogma, m).cycle }
     case 'energyNosferatuFalloff':
       return { kind: 'nos', amount: a(TA.nosAmount), range: a(TA.range), falloff: a(TA.falloffEff), cycle: cycleAndCap(dogma, m).cycle }
+    case 'shipModuleTrackingDisruptor':
+      return { kind: 'td', range: a(TA.range), falloff: a(TA.falloffEff), bonuses: { range: a(351), falloff: a(349), tracking: a(767) } }
+    case 'shipModuleGuidanceDisruptor':
+      return { kind: 'gd', range: a(TA.range), falloff: a(TA.falloffEff), bonuses: { velocity: a(547), flightTime: a(596), explosionVelocity: a(847), explosionRadius: a(848) } }
     case 'moduleBonusMicrowarpdrive':
       return { kind: 'mwd' }
     case 'moduleBonusAfterburner':

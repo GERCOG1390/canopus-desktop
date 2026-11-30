@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { frameAt, lockTime, adaptRah, application, dependsOnStayingAway, applyDamage, isSentry, rahResist, recharge, runTimeline, stackedMultiplier, TIMELINE_MAX_SEC, turretMultiplier } from './combatTimeline.ts'
+import { frameAt, lockTime, adaptRah, application, dependsOnStayingAway, applyDamage, disrupted, isSentry, rahResist, recharge, runTimeline, stackedMultiplier, TIMELINE_MAX_SEC, turretMultiplier } from './combatTimeline.ts'
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`)
 const layer = (hp, r = 0) => ({ hp, resist: [r, r, r, r], ehp: hp })
@@ -719,4 +719,54 @@ test('safe heat stops overheating before the gun burns and keeps shooting', () =
   assert.ok(tl.events.some((e) => e.kind === 'heatOff'))
   assert.ok(tl.a.heat.modules[0].damage < 40)
   assert.ok(tl.series.at(-1).a.dealt > 0)
+})
+
+// ---------- Weapon disruption (forum report, 2026-11-28: "the tracking disruptor is not working in the combat sim")
+
+// Tracking Disruptor II with an optimal range script, and one with a tracking script (values as the engine gives them).
+const tdRange = { typeId: 2109, t: { kind: 'td', range: 36000, falloff: 72000, bonuses: { range: -30, falloff: -30, tracking: 0 } } }
+const tdTrack = { typeId: 2109, t: { kind: 'td', range: 36000, falloff: 72000, bonuses: { range: 0, falloff: 0, tracking: -30 } } }
+const gd = { typeId: 37544, t: { kind: 'gd', range: 36000, falloff: 72000, bonuses: { velocity: -30, flightTime: -30, explosionVelocity: 0, explosionRadius: 0 } } }
+
+test('a tracking disruptor cuts a turret’s range or tracking, stacked, by falloff and resistance', () => {
+  const w = gun({ optimal: 10000, falloff: 5000, tracking: 0.1 })
+  const r = disrupted(w, [tdRange], 1000, 1)
+  close(r.optimal, 7000)
+  close(r.falloff, 3500)
+  close(r.tracking, 0.1)
+  // Two scripted for tracking: the second one penalised.
+  close(disrupted(w, [tdTrack, tdTrack], 1000, 1).tracking, 0.1 * 0.7 * (1 - 0.3 * Math.exp(-((1 / 2.67) ** 2))))
+  // One falloff out: half the strength.
+  close(disrupted(w, [tdRange], 36000 + 72000, 1).optimal, 10000 * (1 - 0.3 * 0.5))
+  // Out of reach, or a hull that resists all of it: nothing.
+  close(disrupted(w, [tdRange], 10e6, 1).optimal, 10000)
+  close(disrupted(w, [tdRange], 1000, 0).optimal, 10000)
+  // It works on turrets only: missiles and drones keep theirs.
+  const m = { ...gun({ kind: 'missile', optimal: 50000 }), missileVelocity: 5000 }
+  close(disrupted(m, [tdRange], 1000, 1).optimal, 50000)
+})
+
+test('a guidance disruptor shortens missile flight and slows its explosion, not turrets', () => {
+  const m = { ...gun({ kind: 'missile', optimal: 50000 }), missileVelocity: 5000, explosionVelocity: 100, explosionRadius: 50 }
+  const r = disrupted(m, [gd], 1000, 1)
+  close(r.missileVelocity, 3500)
+  close(r.optimal, 50000 * 0.7 * 0.7)
+  const gdAoe = { typeId: 37544, t: { kind: 'gd', range: 36000, falloff: 72000, bonuses: { velocity: 0, flightTime: 0, explosionVelocity: -30, explosionRadius: 30 } } }
+  const a = disrupted(m, [gdAoe], 1000, 1)
+  close(a.explosionVelocity, 70)
+  close(a.explosionRadius, 65)
+  close(disrupted(gun({ optimal: 10000 }), [gd], 1000, 1).optimal, 10000)
+})
+
+test('in the fight, a disruptor on the other ship takes a gunboat out of its range', () => {
+  // A gun with 10 km optimal and 1 km falloff shooting at 12 km: at two falloffs it lands little, cut to 7 km it lands nothing.
+  const shooter = ship({ weapons: [gun({ optimal: 10000, falloff: 1000 })] })
+  const free = run(shooter, ship({ hull: layer(1e6) }), {}, {}, 11000)
+  const jammed = run(shooter, ship({ hull: layer(1e6), tactical: [{ ...tdRange, index: 0 }] }), {}, {}, 11000)
+  const dealt = (tl) => tl.a.dealt
+  assert.ok(dealt(free) > 0, 'without the disruptor the gun hits')
+  assert.equal(dealt(jammed), 0)
+  // Switched off (no e-war used), it no longer counts.
+  const off = run(shooter, ship({ hull: layer(1e6), tactical: [{ ...tdRange, index: 0 }] }), {}, { useEwar: false }, 11000)
+  close(dealt(off), dealt(free))
 })

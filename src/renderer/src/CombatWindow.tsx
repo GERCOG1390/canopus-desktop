@@ -988,7 +988,16 @@ function SigInput({ label, value, auto, onChange }: { label: string; value?: num
   )
 }
 
-const EFFECT_NAMES: Record<CombatEffect['kind'], string> = { web: 'Сетка', paint: 'Подсветка', scram: 'Скрамблер', point: 'Дизраптор', neut: 'Нейтрализатор', nos: 'Носферату' }
+const EFFECT_NAMES: Record<CombatEffect['kind'], string> = {
+  web: 'Сетка',
+  paint: 'Подсветка',
+  scram: 'Скрамблер',
+  point: 'Дизраптор',
+  neut: 'Нейтрализатор',
+  nos: 'Носферату',
+  td: 'Трекинг-дизраптор',
+  gd: 'Гайденс-дизраптор'
+}
 
 /** Propulsion and EWAR switches of a side, and what the other side's modules do to it right now. */
 function Tactics({ info, ewar, onProp, onEwar, own }: { info: CombatSideInfo; ewar: boolean; onProp: (on: boolean) => void; onEwar: (on: boolean) => void; own: string }) {
@@ -1007,7 +1016,7 @@ function Tactics({ info, ewar, onProp, onEwar, own }: { info: CombatSideInfo; ew
       {info.hasEwar && (
         <label className="check">
           <input type="checkbox" checked={ewar} onChange={(e) => onEwar(e.target.checked)} />
-          {`${own} сетки, подсветка, скрамблеры и нейты включены`}
+          {`${own} сетки, подсветка, скрамблеры, нейты и дизрапторы включены`}
         </label>
       )}
       {info.effects.length > 0 && (
@@ -1024,7 +1033,18 @@ function Tactics({ info, ewar, onProp, onEwar, own }: { info: CombatSideInfo; ew
 function EffectLine({ e }: { e: CombatEffect }) {
   const lang = useLang()
   const t = useTypeBasic(e.typeId)
-  const value = e.kind === 'neut' || e.kind === 'nos' ? `${n1(e.value)} ${translate('GJ за цикл')}` : e.kind === 'web' ? `${n1(e.value)}% ${translate('скорости')}` : e.kind === 'paint' ? `+${n1(e.value)}% ${translate('сигнатуры')}` : translate(e.kind === 'scram' ? 'варп и MWD заблокированы' : 'варп заблокирован')
+  const value =
+    e.kind === 'neut' || e.kind === 'nos'
+      ? `${n1(e.value)} ${translate('GJ за цикл')}`
+      : e.kind === 'web'
+        ? `${n1(e.value)}% ${translate('скорости')}`
+        : e.kind === 'paint'
+          ? `+${n1(e.value)}% ${translate('сигнатуры')}`
+          : e.kind === 'td'
+            ? `${n1(e.value)}% ${translate('дальности или наводки турелей')}`
+            : e.kind === 'gd'
+              ? `${n1(e.value)}% ${translate('полёта или взрыва ракет')}`
+              : translate(e.kind === 'scram' ? 'варп и MWD заблокированы' : 'варп заблокирован')
   return (
     <li className={e.kind === 'paint' ? '' : 'bad'}>
       <b>{translate(EFFECT_NAMES[e.kind])}</b> <span translate="no">{`${e.count > 1 ? `${e.count}× ` : ''}${tn(t?.n, lang)}`}</span>: {value}

@@ -45,10 +45,10 @@ export interface CombatScenario {
 
 /** Something one side's modules do to the other at the current distance. */
 export interface CombatEffect {
-  kind: 'web' | 'paint' | 'scram' | 'point' | 'neut' | 'nos'
+  kind: 'web' | 'paint' | 'scram' | 'point' | 'neut' | 'nos' | 'td' | 'gd'
   typeId: number
   count: number
-  /** Change applied, % (−60 for a web at full strength, +30 for a painter), after falloff and stacking */
+  /** Change applied, % (−60 for a web at full strength, +30 for a painter, −30 range for a disruptor), after falloff and stacking */
   value: number
   /** 1 within optimal, falling off beyond it, 0 out of reach */
   efficiency: number

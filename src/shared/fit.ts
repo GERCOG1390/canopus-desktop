@@ -159,6 +159,12 @@ export type TacticalModule =
   | { kind: 'web' | 'paint'; strength: number; range: number; falloff: number }
   | { kind: 'scram' | 'point'; strength: number; range: number }
   | { kind: 'neut' | 'nos'; amount: number; range: number; falloff: number; cycle: number }
+  /**
+   * Tracking disruptor (turrets: range, falloff, tracking) or guidance disruptor (missiles: velocity, flight time,
+   * explosion velocity, explosion radius): each a change in %, with its script loaded.
+   */
+  | { kind: 'td'; range: number; falloff: number; bonuses: { range: number; falloff: number; tracking: number } }
+  | { kind: 'gd'; range: number; falloff: number; bonuses: { velocity: number; flightTime: number; explosionVelocity: number; explosionRadius: number } }
   | { kind: 'mwd' | 'ab' }
 
 export interface FitStats {
@@ -194,6 +200,8 @@ export interface FitStats {
     repairers: { index: number; layer: 'shield' | 'armor' | 'hull'; amount: number; cycle: number; shots?: number; reloadSec?: number }[]
     /** Multiplier on incoming neuts and nosferatus, 1 = none resisted */
     neutResist: number
+    /** Multiplier on incoming tracking and guidance disruption (weaponDisruptionResistance), 1 = none resisted */
+    disruptResist?: number
     /** A running Reactive Armor Hardener, for the combat timeline */
     rah?: { index: number; cycle: number; shift: number; start: number[]; rest: number[]; peers: number[][] }
     /** An assault damage control fitted (not offline): whether it is switched on in these figures, how long it runs, s, the wait after, s, and its capacitor cost, GJ */

@@ -5,7 +5,7 @@
 // Overheating (heat.ts): racks heat up and cool down, overheated cycles deal heat damage to their rack, and a module
 // that burns out stops. Command bursts come in through the fits' own stats.
 //
-// Not modelled: ECM and sensor or weapon disruption, missile flight time, the tracking of mobile drones (those that
+// Not modelled: ECM and sensor dampening, missile flight time, the tracking of mobile drones (those that
 // keep up land in full), and what a burnt-out passive module (a damage control, a heat sink) took with it.
 
 import type { LayerStats, TacticalModule, WeaponStats } from './fit'
@@ -107,6 +107,39 @@ export function stackedMultiplier(mods: Tactical[], kind: 'web' | 'paint', d: nu
     })
     .sort((a, b) => Math.abs(b) - Math.abs(a))
   return values.reduce((mult, v, i) => mult * (1 + (v * stackingPenalty(i)) / 100), 1)
+}
+
+/**
+ * A weapon under the other ship's tracking disruptors (turrets) or guidance disruptors (missiles) at a distance: each
+ * change in %, by falloff and the target's weaponDisruptionResistance (`resist`, 1 = none), strongest first with the
+ * stacking penalty, as Pyfa's projected modules. Drones, smartbombs and vorton projectors are left alone.
+ */
+export function disrupted<W extends WeaponStats>(w: W, mods: Tactical[], d: number, resist: number): W {
+  const kind = w.kind === 'turret' ? 'td' : w.kind === 'missile' ? 'gd' : undefined
+  const list = kind ? mods.filter((m) => m.t.kind === kind) : []
+  if (!list.length || resist <= 0) return w
+  const mult = (key: string): number => {
+    const values = list
+      .map((m) => {
+        const t = m.t as Extract<TacticalModule, { kind: 'td' | 'gd' }>
+        return ((t.bonuses as Record<string, number>)[key] ?? 0) * ewarEfficiency(d, t.range, t.falloff) * resist
+      })
+      .filter((v) => Math.abs(v) > 1e-9)
+      .sort((a, b) => Math.abs(b) - Math.abs(a))
+    return values.reduce((m, v, i) => m * (1 + (v * stackingPenalty(i)) / 100), 1)
+  }
+  if (kind === 'td') {
+    return { ...w, optimal: w.optimal !== undefined ? w.optimal * mult('range') : undefined, falloff: w.falloff !== undefined ? w.falloff * mult('falloff') : undefined, tracking: w.tracking !== undefined ? w.tracking * mult('tracking') : undefined }
+  }
+  const velocity = mult('velocity')
+  return {
+    ...w,
+    missileVelocity: w.missileVelocity !== undefined ? w.missileVelocity * velocity : undefined,
+    // Flight range is velocity × flight time.
+    optimal: w.optimal !== undefined ? w.optimal * velocity * mult('flightTime') : undefined,
+    explosionVelocity: w.explosionVelocity !== undefined ? w.explosionVelocity * mult('explosionVelocity') : undefined,
+    explosionRadius: w.explosionRadius !== undefined ? w.explosionRadius * mult('explosionRadius') : undefined
+  }
 }
 
 // ---------- The fight ----------
@@ -214,6 +247,8 @@ export interface Combatant {
   shieldRechargeSec: number
   /** Multiplier on incoming neuts, 1 = none resisted */
   neutResist: number
+  /** Multiplier on incoming tracking and guidance disruption, 1 = none resisted */
+  disruptResist?: number
   capacity: number
   capRechargeSec: number
   repairers: Repairer[]
@@ -676,6 +711,8 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         }
         me.lockInRange = inLockRange
       }
+      // The other ship's tracking and guidance disruptors on my weapons.
+      const disruptors = incoming(them)
       const inControl = me.c.droneControlRange === undefined || dNow <= me.c.droneControlRange
       let anyInReach = false
       const paper = me.weapons.reduce((sum, ws) => sum + ws.w.dps, 0)
@@ -687,7 +724,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           if (paper > 0) me.idleSum += ws.w.dps / paper
           continue
         }
-        const w = weaponNow(me, ws.w)
+        const w = disrupted(weaponNow(me, ws.w), disruptors, dNow, me.c.disruptResist ?? 1)
         // Drones are ordered once, with a lock and inside control range; after that they keep at it by themselves.
         if (drone && !ws.sent && me.locked && inControl) {
           ws.sent = true
