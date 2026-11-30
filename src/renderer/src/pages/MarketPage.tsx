@@ -12,8 +12,10 @@ import { openMarketInGame, SCOPE } from '../lib/gameActions'
 import { Arbitrage, LpStore } from './MarketTools'
 import Trades from './Trades'
 import { fixed, fmtDate, fmtIsk, fmtNum } from '../lib/format'
+import { beatPrice } from '../../../shared/marketTick.ts'
 import { hubPrices, HUBS, jitaPrices, parseItemList, type Price, saleOf, withSales } from '../lib/market'
 import { getBasic, searchTypesSde } from '../lib/sde'
+import { translate } from '../i18n'
 import { useAsync } from '../lib/useAsync'
 import PublicContracts from './PublicContracts'
 
@@ -431,6 +433,7 @@ function MyOrders() {
             <th className="num">Лучшая на рынке</th>
             <th className="num">Осталось</th>
             <th>Где</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -452,12 +455,42 @@ function MyOrders() {
                 <td className="muted">
                   <LocationName id={o.location_id} name={data.names.get(o.location_id) ?? 'Структура'} characterId={active.id} />
                 </td>
+                <td className="num">
+                  <OrderActions typeId={o.type_id} best={best} outbid={outbid} isBuy={!!o.is_buy_order} />
+                </td>
               </tr>
             )
           })}
         </tbody>
       </table>
-      <p className="muted small">Красным — ваш ордер перебит (данные хабов обновляются раз в несколько минут).</p>
+      <p className="muted small">Красным — ваш ордер перебит (данные хабов обновляются раз в несколько минут). Кнопка с ценой копирует цену, с которой ордер снова станет первым, с шагом цены игры.</p>
     </Card>
+  )
+}
+
+/** An order's quick actions: the price that puts it first again (copied for the game's Modify Order) and its market in the game. */
+function OrderActions({ typeId, best, outbid, isBuy }: { typeId: number; best: number | null; outbid: boolean; isBuy: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const beat = outbid && best != null ? beatPrice(best, isBuy) : null
+  return (
+    <span style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
+      {beat != null && (
+        <button
+          className="ghost small"
+          title="Цена, с которой ордер снова станет первым (с шагом цены игры: 4 значащие цифры). Скопировать для «Изменить ордер» в игре"
+          onClick={() =>
+            void navigator.clipboard.writeText(beat.toFixed(2)).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            })
+          }
+        >
+          {copied ? translate('Скопировано') : fmtIsk(beat)}
+        </button>
+      )}
+      <GameButton scope={SCOPE.openWindow} action={(who) => openMarketInGame(who, typeId)} title="Открыть рынок этого предмета в клиенте игры" className="ghost small">
+        В игре
+      </GameButton>
+    </span>
   )
 }

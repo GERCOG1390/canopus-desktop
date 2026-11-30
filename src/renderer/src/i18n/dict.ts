@@ -1065,6 +1065,14 @@ export const EXACT: Record<string, string> = {
   'Лучшая на рынке': 'Best on market',
   Осталось: 'Remaining',
   'Красным — ваш ордер перебит (данные хабов обновляются раз в несколько минут).': 'Red means you have been outbid (hub data refreshes every few minutes).',
+  'Мультипокупка': 'Multibuy',
+  'Список для мультипокупки скопирован': 'Multibuy list copied',
+  'Список для окна «Мультипокупка» на рынке в игре: корпус, модули, полный запас зарядов, дроны, импланты и трюм': 'A list for the in-game market’s Multibuy window: hull, modules, a full load of charges, drones, implants and cargo',
+  'Цена, с которой ордер снова станет первым (с шагом цены игры: 4 значащие цифры). Скопировать для «Изменить ордер» в игре': 'The price that puts the order first again (on the game’s price step: 4 significant digits). Copy it for Modify Order in the game',
+  'Красным — ваш ордер перебит (данные хабов обновляются раз в несколько минут). Кнопка с ценой копирует цену, с которой ордер снова станет первым, с шагом цены игры.': 'Red means you have been outbid (hub data refreshes every few minutes). The price button copies the price that puts your order first again, on the game’s price step.',
+  'Инжекторами': 'With injectors',
+  'шт.': 'pcs',
+  'по Jita': 'at Jita',
 
   // ---- map
   Маршрут: 'Route',

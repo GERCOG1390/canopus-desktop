@@ -10,7 +10,8 @@ import { useCharacter } from '../CharacterContext'
 import { AttrIcon } from '../components/Icon'
 import { useInfo } from '../components/InfoContext'
 import { ChargePicker } from '../components/ChargePicker'
-import { FitCost } from '../components/FitCost'
+import { FitCost, fitCost } from '../components/FitCost'
+import { multibuyText } from '../../../shared/multibuy.ts'
 import { DamageProfilePicker, profileLabel, useDamageProfile } from '../components/DamageProfilePicker'
 import { armorAgainst, layerEhp, tankAgainst } from '../../../shared/damageProfile.ts'
 import { isFittingXml, loadFromCargo, toEftBlocks } from '../../../shared/fitImport.ts'
@@ -409,6 +410,21 @@ function Editor() {
           }}
         >
           Копировать EFT
+        </button>
+        <button
+          className="ghost"
+          title="Список для окна «Мультипокупка» на рынке в игре: корпус, модули, полный запас зарядов, дроны, импланты и трюм"
+          onClick={() =>
+            void (async () => {
+              const { items } = await fitCost(f)
+              const all: [number, number][] = [...items, ...(f.cargo ?? []).map((c): [number, number] => [c.typeId, c.qty])]
+              const basics = await window.api.sde.basics([...new Set(all.map(([id]) => id))])
+              await navigator.clipboard.writeText(multibuyText(all, (id) => tn(basics[id]?.n, 0) || undefined))
+              flash('Список для мультипокупки скопирован')
+            })()
+          }
+        >
+          Мультипокупка
         </button>
         <button className={`ghost ${tool ? 'active' : ''}`} onClick={() => setTool(tool ? null : 'learn')}>
           Инструменты

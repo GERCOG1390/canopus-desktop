@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { injectorGain, spCost, farmMonth, SP_PER_INJECTOR } from './skillFarm.ts'
+import { injectorGain, injectorsFor, spCost, farmMonth, SP_PER_INJECTOR } from './skillFarm.ts'
 
 test('an injector gives less the more SP the pilot has', () => {
   assert.equal(injectorGain(1_000_000), 500_000)
@@ -26,4 +26,16 @@ test('a month of farming: injectors made, less extractors, tax and the subscript
   assert.equal(m.extractors, m.injectors * 300_000_000)
   assert.equal(m.subscription, 2_500_000_000)
   assert.equal(m.profit, m.revenue - m.extractors - 2_500_000_000 - 10_000_000)
+})
+
+test('injectors for a skill plan: each gives less once the pilot crosses 5M, 50M and 80M SP', () => {
+  assert.equal(injectorsFor(1_000_000, 0), 0)
+  // 1M SP for a fresh pilot: two at 500k.
+  assert.equal(injectorsFor(1_000_000, 1_000_000), 2)
+  // At 4.8M: one at 500k takes it past 5M, then 400k each: 500k + 400k + 400k ≥ 1.2M.
+  assert.equal(injectorsFor(4_800_000, 1_200_000), 3)
+  // The plan's SP isn't a whole number of injectors: round up.
+  assert.equal(injectorsFor(60_000_000, 1_000_000), 4)
+  // Over 80M: 150k each.
+  assert.equal(injectorsFor(90_000_000, 1_500_000), 10)
 })

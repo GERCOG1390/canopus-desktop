@@ -11,7 +11,9 @@ import { useCharacter } from '../../CharacterContext'
 import { TypeLink } from '../../components/TypeLink'
 import { Card, Empty, SearchBox, Stat } from '../../components/ui'
 import { ATTR, ATTR_NAMES, spForLevel, type CharAttributes } from '../../lib/dogma'
-import { fmtDuration, ROMAN } from '../../lib/format'
+import { fmtDuration, fmtIsk, fmtNum, ROMAN } from '../../lib/format'
+import { jitaPrices } from '../../lib/market'
+import { injectorsFor } from '../../../../shared/skillFarm.ts'
 import { useFitting } from '../../lib/fitting'
 import { loadGameFits, type GameFitting } from '../../lib/gameFits'
 import { CATEGORY, getBasic, primeBasics, searchTypesSde, tn, useTypeBasics } from '../../lib/sde'
@@ -89,6 +91,9 @@ function twoRemaps(steps: { sp: number; primary: number; secondary: number }[], 
 }
 
 const withBonus = (base: CharAttributes, bonus: CharAttributes) => Object.fromEntries(ATTRS.map((a) => [a, (base[a] ?? 0) + (bonus[a] ?? 0)])) as CharAttributes
+
+/** Large Skill Injector */
+const LARGE_INJECTOR = 40520
 
 export default function SkillPlanner() {
   const lang = useLang()
@@ -176,6 +181,11 @@ export default function SkillPlanner() {
   let cumulative = 0
   const skipped = (plan.data?.length ?? 0) - todo.length
   const attrShort = (id: number) => tn(ATTR_NAMES[id], lang).slice(0, 3)
+
+  // The same plan bought with Large Skill Injectors: each gives less as the pilot's SP grows.
+  const planSp = todo.reduce((sum, s) => sum + s.sp, 0)
+  const injectors = planSp > 0 ? injectorsFor(char.totalSp, planSp) : 0
+  const injectorPrice = useAsync(async () => (await jitaPrices([LARGE_INJECTOR])).get(LARGE_INJECTOR)?.sell.best ?? null, [])
 
   function copyPlan() {
     const text = todo.map((s) => `${getBasic(s.skill)?.n[0] ?? s.skill} ${s.level}`).join('\n')
@@ -290,6 +300,11 @@ export default function SkillPlanner() {
                 />
               )}
               <Stat label="С имплантами +5" value={fmtDuration(times.implants * 60_000)} />
+              <Stat
+                label="Инжекторами"
+                value={`${fmtNum(injectors)} ${translate('шт.')}`}
+                sub={`${fmtNum(Math.round(planSp))} SP${injectorPrice.data ? ` · ≈ ${fmtIsk(injectors * injectorPrice.data, true)} ${translate('по Jita')}` : ''}`}
+              />
               <Stat label="Ремап + импланты +5" value={fmtDuration(times.both * 60_000)} />
             </div>
           ) : null}

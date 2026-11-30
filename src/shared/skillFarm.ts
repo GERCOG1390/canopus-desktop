@@ -34,3 +34,17 @@ export function farmMonth(f: FarmInput) {
   const subscription = f.plexPrice * f.plexPerMonth
   return { sp, injectors, revenue, extractors, subscription, profit: revenue - extractors - subscription - f.otherCost }
 }
+
+/** Injectors it takes to put `needSp` into a pilot with `totalSp`, each giving less as the pilot grows. */
+export function injectorsFor(totalSp: number, needSp: number): number {
+  let sp = totalSp
+  let left = needSp
+  let n = 0
+  while (left > 0 && n < 100_000) {
+    const gain = injectorGain(sp)
+    sp += gain
+    left -= gain
+    n++
+  }
+  return n
+}
