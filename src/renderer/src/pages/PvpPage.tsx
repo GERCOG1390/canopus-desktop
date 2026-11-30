@@ -2,10 +2,13 @@ import { Fragment, useEffect, useState } from 'react'
 import { FitView, type FitItem } from '../components/FitView'
 import { useApp } from '../AppContext'
 import { TypeLink } from '../components/TypeLink'
+import { FightButton } from '../components/FightButton'
+import { killFit } from '../lib/killFits'
 import { Card, Empty, ErrorBox, Loading, SearchBox, Sec, Stat, Tabs, CountUp } from '../components/ui'
 import { esi, imageUrl, resolveIds, resolveNames, systemInfo, type SystemInfo } from '../lib/esi'
 import { fixed, fmtAgo, fmtIsk, fmtNum } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import { translate } from '../i18n'
 import BattleReportTab from './BattleReport'
 import CombatLogReport from './CombatLogReport'
 import Wars from './Wars'
@@ -163,9 +166,17 @@ function KillDetails({ k, names }: { k: Killmail; names: Map<number, string> }) 
             ))}
           </tbody>
         </table>
-        <a href={`https://zkillboard.com/kill/${k.killmail_id}/`} target="_blank" rel="noreferrer">
-          Открыть на zKillboard
-        </a>
+        <p>
+          <FightButton
+            className="ghost"
+            label="Бой против этого фита"
+            title="Открыть симуляцию боя: ваш фит против корабля жертвы с тем фитом, в котором он погиб"
+            load={() => killFit(k, `${names.get(k.victim.character_id ?? 0) ?? translate('Жертва')} · ${k.killmail_time.slice(0, 10)}`)}
+          />{' '}
+          <a href={`https://zkillboard.com/kill/${k.killmail_id}/`} target="_blank" rel="noreferrer">
+            Открыть на zKillboard
+          </a>
+        </p>
       </div>
     </div>
   )

@@ -15,11 +15,13 @@ import { Glyph } from './components/Glyph'
 import { BoosterPanel } from './components/BoosterPanel'
 import { MissileLab } from './components/MissileLab'
 import { Card, CountUp, SearchBox, Tabs } from './components/ui'
-import { imageUrl } from './lib/esi'
+import { imageUrl, resolveIds } from './lib/esi'
+import { fitFromKill, killFit, pilotLosses, type FullKill } from './lib/killFits'
+import { parseKillRef } from '../../shared/killLink.ts'
 import { fixed, fmtNum } from './lib/format'
 import { chargesFor, fromEft, fromEsiItems, loadCatalog, toEft } from './lib/fitting'
 import { groupByShip, loadGameFits, type GameFitting } from './lib/gameFits'
-import { CATEGORY, searchTypesSde, tn, useTypeBasic, useTypeBasics } from './lib/sde'
+import { CATEGORY, getBasic, searchTypesSde, tn, useTypeBasic, useTypeBasics } from './lib/sde'
 import { locale, translate } from './i18n'
 
 /** Damage type icons (em, thermal, kinetic, explosive) and resist icons (same order). */
@@ -108,7 +110,14 @@ function Simulator() {
   useEffect(() => {
     document.title = 'Canopus — симуляция боя'
     void window.api.combat.getAttacker().then((a) => a && setAttacker(a))
-    return window.api.combat.onAttacker(setAttacker)
+    // An opponent sent from a killmail or a pilot in Local.
+    void window.api.combat.takeDefender().then((d) => d && setDefender(d))
+    const offD = window.api.combat.onDefender(setDefender)
+    const offA = window.api.combat.onAttacker(setAttacker)
+    return () => {
+      offA()
+      offD()
+    }
   }, [])
 
   // New ships: start from their top speeds (keeping the headings and distance).
@@ -1107,7 +1116,7 @@ function SideStats({ info }: { info: CombatSideInfo }) {
   )
 }
 
-type Tab = 'game' | 'ship' | 'saved' | 'eft' | 'mirror'
+type Tab = 'game' | 'ship' | 'saved' | 'eft' | 'mirror' | 'kill' | 'pilot'
 
 function OpponentPicker({
   attacker,
@@ -1173,7 +1182,8 @@ function OpponentPicker({
             ['saved', 'Сохранённые в Canopus'],
             ['ship', 'Корабль'],
             ['eft', 'EFT / свой фит'],
-            ...(own ? [] : [['mirror', 'Зеркало']])
+            ['kill', 'Киллмейл'],
+            ...(own ? [] : [['pilot', 'Пилот'], ['mirror', 'Зеркало']])
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button key={id} className={`chip-btn ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
@@ -1181,6 +1191,8 @@ function OpponentPicker({
           </button>
         ))}
       </div>
+      {tab === 'kill' && <KillPick onPick={(fit) => onPick({ fit, skills: all5 })} />}
+      {tab === 'pilot' && <PilotPick onPick={(fit) => onPick({ fit, skills: all5 })} lang={lang} />}
       {tab === 'ship' && (
         <SearchBox
           placeholder="Корабль (рус/англ)…"
@@ -2528,6 +2540,85 @@ function AmmoRow({ moduleId, count, charge, lang, onCharge }: { moduleId: number
       <img className="type-icon" src={imageUrl.typeIcon(moduleId, 32)} width={20} height={20} alt="" />
       <span className="ammo-weapon">{`${count > 1 ? `${count}× ` : ''}${tn(basic?.n, lang)}`}</span>
       <ChargePicker charges={charges} value={charge} onChange={onCharge} />
+    </div>
+  )
+}
+
+/** The opponent from a pasted kill: the fit the victim died in. */
+function KillPick({ onPick }: { onPick: (fit: FitSpec) => void }) {
+  const [text, setText] = useState('')
+  const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
+  async function load(t: string) {
+    const ref = parseKillRef(t)
+    if (!ref) return setState({ error: translate('Вставьте ссылку на килл с zKillboard или из игры (ESI)') })
+    setState({ busy: true })
+    try {
+      onPick((await fitFromKill(ref)).fit)
+      setState({})
+    } catch (e) {
+      setState({ error: (e as Error).message })
+    }
+  }
+  return (
+    <div className="combat-eft">
+      <p className="muted small">Ссылка на килл с zKillboard или из игры: противником станет корабль жертвы с тем фитом, в котором он погиб.</p>
+      <input
+        type="text"
+        value={text}
+        placeholder="https://zkillboard.com/kill/…"
+        onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => void load(e.clipboardData.getData('text'))}
+        onKeyDown={(e) => e.key === 'Enter' && void load(text)}
+      />
+      <button disabled={state.busy || !text.trim()} onClick={() => void load(text)}>
+        {state.busy ? '…' : translate('Загрузить')}
+      </button>
+      {state.error && <p className="bad small">{state.error}</p>}
+    </div>
+  )
+}
+
+/** The opponent by pilot name: one of their recent losses, i.e. how they really fit the ships they fly. */
+function PilotPick({ onPick, lang }: { onPick: (fit: FitSpec) => void; lang: 0 | 1 }) {
+  const [name, setName] = useState('')
+  const [state, setState] = useState<{ busy?: boolean; error?: string; pilot?: { id: number; name: string }; losses?: FullKill[] }>({})
+  useTypeBasics(state.losses?.map((k) => k.victim.ship_type_id) ?? [])
+  async function find() {
+    setState({ busy: true })
+    try {
+      const pilot = (await resolveIds([name])).characters?.[0]
+      if (!pilot) return setState({ error: translate('Пилот не найден: нужно точное имя') })
+      const losses = await pilotLosses(pilot.id)
+      setState({ pilot, losses })
+    } catch (e) {
+      setState({ error: (e as Error).message })
+    }
+  }
+  return (
+    <div className="combat-eft">
+      <p className="muted small">Точное имя пилота: его последние потери на zKillboard — это фиты, на которых он реально летает.</p>
+      <input type="text" value={name} placeholder="Имя пилота" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void find()} />
+      <button disabled={state.busy || name.trim().length < 3} onClick={() => void find()}>
+        {state.busy ? '…' : translate('Найти')}
+      </button>
+      {state.error && <p className="bad small">{state.error}</p>}
+      {state.losses && !state.losses.length && <p className="muted small">У пилота нет недавних потерь кораблей на zKillboard.</p>}
+      {state.losses && state.losses.length > 0 && (
+        <ul className="combat-loss-list">
+          {state.losses.map((k) => (
+            <li key={k.killmail_id}>
+              <button
+                className="ghost"
+                onClick={() => void killFit(k, `${state.pilot!.name} · ${k.killmail_time.slice(0, 10)}`).then(onPick)}
+                title={translate('Взять этот фит противником')}
+              >
+                <img className="type-icon" src={imageUrl.typeIcon(k.victim.ship_type_id, 32)} width={20} height={20} alt="" /> {tn(getBasic(k.victim.ship_type_id)?.n, lang)}
+                <span className="muted small"> · {k.killmail_time.slice(0, 10)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

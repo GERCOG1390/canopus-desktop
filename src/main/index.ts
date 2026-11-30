@@ -144,6 +144,8 @@ function loadRenderer(win: BrowserWindow, hash = ''): void {
 let combatWindow: BrowserWindow | null = null
 /** "Your" side: the fit open in the fitting tool, kept in sync while the simulator is open. */
 let combatAttacker: CombatPilot | null = null
+/** An opponent sent to the simulator before its window was ready to take it */
+let combatDefender: CombatPilot | null = null
 
 function openCombatWindow(): void {
   if (combatWindow && !combatWindow.isDestroyed()) {
@@ -398,12 +400,23 @@ function registerIpc(): void {
   ipcMain.handle('fit:metrics', (_e, spec: FitSpec, skills: SkillSource) => dogma.fitMetrics(dogma.calculateFit(spec, skills)))
   ipcMain.handle('fit:skillGains', (_e, spec: FitSpec, levels: Record<number, number>) => dogma.skillGains(spec, levels))
 
-  ipcMain.handle('combat:open', (_e, attacker?: CombatPilot) => {
+  ipcMain.handle('combat:open', (_e, attacker?: CombatPilot, defender?: CombatPilot) => {
+    const live = combatWindow && !combatWindow.isDestroyed()
     if (attacker) {
       combatAttacker = attacker
-      if (combatWindow && !combatWindow.isDestroyed()) combatWindow.webContents.send('combat:attacker', attacker)
+      if (live) combatWindow!.webContents.send('combat:attacker', attacker)
+    }
+    // An open window takes the opponent at once; a new one asks for it when it loads.
+    if (defender) {
+      if (live) combatWindow!.webContents.send('combat:defender', defender)
+      else combatDefender = defender
     }
     openCombatWindow()
+  })
+  ipcMain.handle('combat:takeDefender', () => {
+    const d = combatDefender
+    combatDefender = null
+    return d
   })
   ipcMain.handle('combat:setAttacker', (_e, attacker: CombatPilot) => {
     combatAttacker = attacker

@@ -181,11 +181,13 @@ const api: CanopusApi = {
     capture: (rect, to, name) => invoke('fitshot:capture', rect, to, name)
   },
   combat: {
-    open: (attacker) => invoke('combat:open', attacker),
+    open: (attacker, defender) => invoke('combat:open', attacker, defender),
     setAttacker: (attacker) => invoke('combat:setAttacker', attacker),
     isOpen: () => invoke('combat:isOpen'),
     getAttacker: () => invoke('combat:getAttacker'),
     onAttacker: (listener) => on('combat:attacker', listener),
+    takeDefender: () => invoke('combat:takeDefender'),
+    onDefender: (listener) => on('combat:defender', listener),
     simulate: (a, b, scenario) => invoke('combat:simulate', a, b, scenario),
     defaults: (a, b) => invoke('combat:defaults', a, b),
     advise: (a, b, scenario) => invoke('combat:advise', a, b, scenario),

@@ -273,13 +273,16 @@ export interface CanopusApi {
     capture(rect: { x: number; y: number; width: number; height: number }, to: 'clipboard' | 'file', name: string): Promise<boolean>
   }
   combat: {
-    /** Open (or focus) the simulator window, with this fit as "your" side if one is given. */
-    open(attacker?: CombatPilot): Promise<void>
+    /** Open (or focus) the simulator window, with this fit as "your" side and this one as the opponent if given. */
+    open(attacker?: CombatPilot, defender?: CombatPilot): Promise<void>
     /** Keep the simulator's "your" side in sync with the fitting tool. */
     setAttacker(attacker: CombatPilot): Promise<void>
     isOpen(): Promise<boolean>
     getAttacker(): Promise<CombatPilot | null>
     onAttacker(listener: (a: CombatPilot) => void): () => void
+    /** An opponent handed over from another window (a killmail, a pilot in Local), taken once. */
+    takeDefender(): Promise<CombatPilot | null>
+    onDefender(listener: (d: CombatPilot) => void): () => void
     simulate(a: CombatPilot, b: CombatPilot, scenario: CombatScenario): Promise<CombatResult>
     /** Tries ranges, flying modes, ammo and propulsion by running the fight. */
     advise(a: CombatPilot, b: CombatPilot, scenario: CombatScenario): Promise<CombatAdvice>

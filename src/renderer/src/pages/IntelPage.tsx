@@ -8,6 +8,8 @@ import { useApp } from '../AppContext'
 import { REPORT_FRESH_MS, useIntel } from '../IntelContext'
 import { RadarCard } from '../components/RadarCard'
 import { TypeLink } from '../components/TypeLink'
+import { FightButton } from '../components/FightButton'
+import { likelyFit } from '../lib/killFits'
 import { GameButton } from '../components/GameButton'
 import { addContacts, SCOPE } from '../lib/gameActions'
 import { Card, Empty, Sec, Stat, Tabs } from '../components/ui'
@@ -256,6 +258,12 @@ function PilotRow({ p, isNew, onOpen }: { p: PilotIntel; isNew: boolean; onOpen:
             </span>
           ))}
         </span>
+        {!!p.zkb?.losses && (
+          <FightButton
+            title="Бой против его фита: последняя потеря в корабле, на котором он чаще летает (zKillboard)"
+            load={() => likelyFit(p.id, p.name, p.zkb?.recentShips.map((s) => s.typeId))}
+          />
+        )}
       </td>
     </tr>
   )
