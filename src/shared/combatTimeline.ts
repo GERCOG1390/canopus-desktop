@@ -314,8 +314,27 @@ export interface TimelinePoint {
   /** Where the ships are, for the replay; only the gap between them means anything */
   pos: { ax: number; ay: number; bx: number; by: number }
   /** Per side: shield, armor, hull and capacitor as a share 0–1, speed, and damage dealt in that second after resists */
-  a: { s: number; a: number; h: number; c: number; v: number; dealt: number; heat?: number }
-  b: { s: number; a: number; h: number; c: number; v: number; dealt: number; heat?: number }
+  a: SidePoint
+  b: SidePoint
+}
+
+/** One side at one moment of the replay. */
+export interface SidePoint {
+  s: number
+  a: number
+  h: number
+  c: number
+  v: number
+  dealt: number
+  heat?: number
+  /** Module indexes at work: weapons firing, propulsion running, modules paid for, repairers cycling */
+  on?: number[]
+  /** Module indexes running overheated */
+  hot?: number[]
+  /** Module indexes burnt out */
+  out?: number[]
+  /** Drone groups: type, count, where they are (−1 in the bay, 0–1 on the way, 1 at the target), sentry (1) */
+  dr?: [number, number, number, number][]
 }
 
 export interface SideOutcome {
@@ -379,6 +398,8 @@ interface WeaponState {
   firing: boolean
   /** Drones: the order to attack has been given */
   sent: boolean
+  /** Drones: when that order was given */
+  sentAt: number
 }
 
 interface RepState {
@@ -475,7 +496,8 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec, distance: numb
       // Mobile drones have to get there first.
       arrival: !commanded && w.kind === 'drone' && (w.speed ?? 0) >= 1 ? distance / (w.speed as number) : 0,
       firing: false,
-      sent: !commanded
+      sent: !commanded,
+      sentAt: 0
     })),
     reps: c.repairers.map((r) => ({ r, next: 0, shots: r.shots ?? 0, pending: null })),
     mods: c.modules.map((m) => ({ ...m, next: 0, on: true, left: m.shots ?? 0, tactical: c.tactical.find((t) => t.index === m.index) })),
@@ -746,6 +768,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         // Drones are ordered once, with a lock and inside control range; after that they keep at it by themselves.
         if (drone && !ws.sent && me.locked && inControl) {
           ws.sent = true
+          ws.sentAt = t
           ws.arrival = (ws.w.speed ?? 0) >= 1 ? t + dNow / (ws.w.speed as number) : 0
         }
         const unreachable = drone ? !ws.sent && (!inLockRange || !inControl) : !inLockRange
@@ -970,8 +993,8 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         distance: dNow,
         transversal,
         pos: { ax: A.pos.x, ay: A.pos.y, bx: B.pos.x, by: B.pos.y },
-        a: { ...fa, v: length(A.vel), dealt: A.dealtBucket, ...(A.heat ? { heat: A.heat.peak() } : {}) },
-        b: { ...fb, v: length(B.vel), dealt: B.dealtBucket, ...(B.heat ? { heat: B.heat.peak() } : {}) }
+        a: { ...fa, v: length(A.vel), dealt: A.dealtBucket, ...(A.heat ? { heat: A.heat.peak() } : {}), ...atWork(A, t) },
+        b: { ...fb, v: length(B.vel), dealt: B.dealtBucket, ...(B.heat ? { heat: B.heat.peak() } : {}), ...atWork(B, t) }
       })
       A.dealtBucket = 0
       B.dealtBucket = 0
@@ -1004,6 +1027,28 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
 }
 
 /** The fight at any moment between its points. Damage isn't blended: it is what the coming point says was dealt. */
+/** What a side has at work at a moment, for the replay: modules, overheating, burnouts, drones. */
+function atWork(s: State, t: number): Pick<SidePoint, 'on' | 'hot' | 'out' | 'dr'> {
+  // A destroyed ship runs nothing, and its drones are gone with it.
+  if (s.hull <= 0) return { on: [] }
+  const on = new Set<number>()
+  for (const ws of s.weapons) if (ws.w.kind !== 'drone' && ws.firing) on.add(ws.w.moduleIndex)
+  if (s.propOn && s.c.on) on.add(s.c.on.index)
+  for (const m of s.mods) if (m.on && !burnt(s, m.index) && m.next > t - 1e-9) on.add(m.index)
+  for (const rs of s.reps) if (rs.next > t + 1e-9 || rs.pending) on.add(rs.r.index)
+  if (s.c.adc && s.adc.until > t) on.add(s.c.adc.index)
+  const hot = s.heat ? [...on].filter((i) => hotOf(s, i)) : []
+  const out = [...s.burntAt.keys()]
+  const dr = s.weapons
+    .filter((ws) => ws.w.kind === 'drone')
+    .map((ws): [number, number, number, number] => {
+      const sentry = isSentry(ws.w) ? 1 : 0
+      const where = !ws.sent ? -1 : sentry || t >= ws.arrival ? 1 : Math.max(0, Math.min(1, (t - ws.sentAt) / Math.max(0.001, ws.arrival - ws.sentAt)))
+      return [ws.w.typeId, ws.w.count ?? 1, Math.round(where * 100) / 100, sentry]
+    })
+  return { on: [...on].sort((a, b) => a - b), ...(hot.length ? { hot } : {}), ...(out.length ? { out } : {}), ...(dr.length ? { dr } : {}) }
+}
+
 export function frameAt(series: TimelinePoint[], t: number): TimelinePoint {
   if (t <= series[0].t) return series[0]
   const last = series[series.length - 1]
@@ -1021,7 +1066,12 @@ export function frameAt(series: TimelinePoint[], t: number): TimelinePoint {
     c: mix(x.c, y.c),
     v: mix(x.v, y.v),
     dealt: y.dealt,
-    ...(x.heat !== undefined && y.heat !== undefined ? { heat: mix(x.heat, y.heat) } : {})
+    ...(x.heat !== undefined && y.heat !== undefined ? { heat: mix(x.heat, y.heat) } : {}),
+    // Modules switch at whole seconds: the earlier second's state holds until the next. Drones fly in between.
+    ...(x.on ? { on: x.on } : {}),
+    ...(x.hot ? { hot: x.hot } : {}),
+    ...(y.out ? { out: x.out ?? [] } : x.out ? { out: x.out } : {}),
+    ...(x.dr ? { dr: x.dr.map((d, i) => { const e = y.dr?.[i]; return e && d[2] >= 0 && e[2] >= 0 ? [d[0], d[1], mix(d[2], e[2]), d[3]] : d }) } : {})
   })
   return {
     t,

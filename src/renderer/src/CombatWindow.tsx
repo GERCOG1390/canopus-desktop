@@ -398,6 +398,7 @@ function Simulator() {
               {ready ? (
                 <Card className="combat-map-card">
                   <TacticalMap sc={sc} set={set} r={result!} bearing={bearing} setBearing={setBearing} maxSpeed={maxSpeed} replay={preview ?? replay} />
+                  <ModuleStrip r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} t={preview ?? replay} />
                   <div className="combat-timeline">
                     <Player end={result!.timeline.end} t={replay} setT={setReplay} />
                     <EventLane r={result!} cursor={preview ?? replay} onSeek={setReplay} />
@@ -619,12 +620,17 @@ function TacticalMap({
     return { x, y, reach: Math.max(1000, Math.max(...xs) - x, Math.max(...ys) - y) * 1.15 }
   }, [series])
   const frame = replay === null ? null : frameAt(series, replay)
-  const k = frame ? (R - 20) / world.reach : R / view
+  /** Zoom on top of the automatic fit: 1 = fitted; the wheel and the +/− buttons change it. */
+  const [zoom, setZoom] = useState(1)
+  const zoomBy = (f: number) => setZoom((z) => Math.min(16, Math.max(0.25, z * f)))
+  // Zoomed into a replay: follow the fight (the middle between the ships) instead of the whole fight's frame.
+  const focus = frame && zoom > 1 ? { x: (frame.pos.ax + frame.pos.bx) / 2, y: (frame.pos.ay + frame.pos.by) / 2 } : world
+  const k = (frame ? (R - 20) / world.reach : R / view) * zoom
   const rad = Math.PI / 180
-  const ax = frame ? cx + (frame.pos.ax - world.x) * k : cx
-  const ay = frame ? cy - (frame.pos.ay - world.y) * k : cy
-  const bx = frame ? cx + (frame.pos.bx - world.x) * k : cx + Math.cos(bearing * rad) * sc.distance * k
-  const by = frame ? cy - (frame.pos.by - world.y) * k : cy - Math.sin(bearing * rad) * sc.distance * k
+  const ax = frame ? cx + (frame.pos.ax - focus.x) * k : cx
+  const ay = frame ? cy - (frame.pos.ay - focus.y) * k : cy
+  const bx = frame ? cx + (frame.pos.bx - focus.x) * k : cx + Math.cos(bearing * rad) * sc.distance * k
+  const by = frame ? cy - (frame.pos.by - focus.y) * k : cy - Math.sin(bearing * rad) * sc.distance * k
   const vRef = Math.max(maxSpeed.a, maxSpeed.b, 100)
   const ARROW_MIN = 20
   const ARROW_LEN = 110
@@ -755,8 +761,8 @@ function TacticalMap({
       ? series
           .filter((p) => p.t <= frame.t)
           .map((p, i) => {
-            const x = cx + ((side === 'a' ? p.pos.ax : p.pos.bx) - world.x) * k
-            const y = cy - ((side === 'a' ? p.pos.ay : p.pos.by) - world.y) * k
+            const x = cx + ((side === 'a' ? p.pos.ax : p.pos.bx) - focus.x) * k
+            const y = cy - ((side === 'a' ? p.pos.ay : p.pos.by) - focus.y) * k
             return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`
           })
           .join(' ')
@@ -779,9 +785,24 @@ function TacticalMap({
   )
 
   return (
+    <div className="combat-map-wrap">
+    <div className="combat-zoom">
+      <button className="ghost small" title={translate('Приблизить (колесо мыши)')} onClick={() => zoomBy(1.4)}>
+        +
+      </button>
+      <button className="ghost small" title={translate('Отдалить (колесо мыши)')} onClick={() => zoomBy(1 / 1.4)}>
+        −
+      </button>
+      {zoom !== 1 && (
+        <button className="ghost small" title={translate('Вернуть масштаб по размеру боя')} onClick={() => setZoom(1)}>
+          {translate('По размеру')}
+        </button>
+      )}
+    </div>
     <svg
       className={`combat-map ${drag ? 'dragging' : ''}`}
       viewBox={`0 0 ${W} ${H}`}
+      onWheel={(e) => zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15)}
       onPointerMove={onMove}
       onPointerUp={() => setDrag(null)}
       onPointerLeave={() => setDrag(null)}
@@ -814,6 +835,24 @@ function TacticalMap({
           <text x={(ax + bx) / 2} y={(ay + by) / 2 - 10} textAnchor="middle" className="los-label">
             {km(frame.distance)}
           </text>
+          {(['a', 'b'] as const).map((side) =>
+            (frame[side].dr ?? []).map(([typeId, count, where, sentry], g) => {
+              // Gone with their ship, or back to it once the target is destroyed.
+              if (where < 0 || dead('a') || dead('b')) return null
+              const [ox, oy, tx, ty] = side === 'a' ? [ax, ay, bx, by] : [bx, by, ax, ay]
+              // Sentries sit by their ship; the rest fly out along the line and then circle the target.
+              return Array.from({ length: Math.min(count, 5) }, (_, i) => {
+                const spin = (frame.t * 0.6 + (i / Math.min(count, 5)) * Math.PI * 2 + g) % (Math.PI * 2)
+                const ring = sentry ? 40 + g * 6 : 40 + g * 6
+                const hx = sentry ? ox : where < 1 ? ox + (tx - ox) * where : tx
+                const hy = sentry ? oy : where < 1 ? oy + (ty - oy) * where : ty
+                const spread = where < 1 && !sentry ? 6 : ring
+                const x = hx + Math.cos(spin) * spread
+                const y = hy + Math.sin(spin) * spread
+                return <path key={`${side}${typeId}${g}${i}`} d={`M${x},${y - 3.5}L${x + 3.5},${y}L${x},${y + 3.5}L${x - 3.5},${y}Z`} className={`drone drone-${side}`} />
+              })
+            })
+          )}
           {hpRings(ax, ay, frame.a, 'hp-a')}
           {hpRings(bx, by, frame.b, 'hp-b')}
           {(['a', 'b'] as const).map((side) => {
@@ -884,8 +923,63 @@ function TacticalMap({
         </text>
       </g>
     </svg>
+    </div>
   )
 }
+
+/**
+ * Each side's modules that work in the fight, lit while they do at the replay's moment: guns firing, propulsion
+ * running, modules paid for, repairers cycling; overheated in orange, burnt out crossed in red.
+ */
+function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: FitSpec }; t: number | null }) {
+  const lang = useLang()
+  const series = r.timeline.series
+  const used = useMemo(() => {
+    const set = { a: new Set<number>(), b: new Set<number>() }
+    for (const p of series) for (const side of ['a', 'b'] as const) for (const i of p[side].on ?? []) set[side].add(i)
+    return set
+  }, [series])
+  if (!series.length) return null
+  const frame = frameAt(series, t ?? r.timeline.end)
+  const side = (key: 'a' | 'b') => {
+    const fit = fits[key]
+    const f = frame[key]
+    const on = new Set(f.on ?? [])
+    const hot = new Set(f.hot ?? [])
+    const out = new Set(f.out ?? [])
+    const list = fit.modules.map((m, i) => ({ m, i })).filter(({ i }) => used[key].has(i) || out.has(i))
+    const drones = f.dr ?? []
+    if (!list.length && !drones.length) return null
+    return (
+      <div className={`combat-modules combat-modules-${key}`}>
+        <span className="muted small">{key === 'a' ? translate('Вы') : translate('Противник')}</span>
+        {list.map(({ m, i }) => {
+          const state = out.has(i) ? 'out' : hot.has(i) && on.has(i) ? 'hot' : on.has(i) ? 'on' : 'idle'
+          const label = `${tn(getBasic(m.typeId)?.n, lang)}: ${translate(MODULE_STATE[state])}`
+          return (
+            <span key={i} className={`combat-module ${state}`} title={label}>
+              <img src={imageUrl.typeIcon(m.typeId, 32)} width={24} height={24} alt="" />
+            </span>
+          )
+        })}
+        {drones.map(([typeId, count, where], g) => (
+          <span key={`d${g}`} className={`combat-module ${where === 1 ? 'on' : 'idle'}`} title={`${tn(getBasic(typeId)?.n, lang)} ×${count}: ${translate(where < 0 ? 'в отсеке' : where < 1 ? 'летят к цели' : 'атакуют')}`}>
+            <img src={imageUrl.typeIcon(typeId, 32)} width={24} height={24} alt="" />
+            <span className="combat-module-count">{count}</span>
+          </span>
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className="combat-module-strip">
+      {side('a')}
+      {side('b')}
+    </div>
+  )
+}
+
+const MODULE_STATE = { on: 'работает', hot: 'работает с перегревом', out: 'выгорел', idle: 'не работает' } as const
 
 const PLAY_SPEEDS = [1, 2, 4, 8, 16, 32]
 

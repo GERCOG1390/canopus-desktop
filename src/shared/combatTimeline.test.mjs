@@ -823,3 +823,40 @@ test('e-war needs a lock: a ship still locking can’t damp, web or disrupt yet'
   const lockedAt = (x) => x.events.find((e) => e.side === 'a' && e.kind === 'locked').t
   close(lockedAt(tl), lockedAt(free), 0.21)
 })
+
+// ---------- What the replay shows: modules at work and drones in space (forum request, 2026-11-29)
+
+test('the replay knows which modules work each second: guns while they fire, the propulsion while it runs', () => {
+  const r = run(ship({ weapons: [gun({ moduleIndex: 3 })] }), ship({ hull: layer(1e6) }), {}, {}, 1000)
+  assert.ok(r.series[2].a.on.includes(3))
+  // Out of reach the gun holds fire, and it isn't shown working.
+  const far = run(ship({ weapons: [gun({ moduleIndex: 3, optimal: 1000, falloff: 0 })] }), ship({ hull: layer(1e6) }), {}, {}, 50_000)
+  assert.ok(!far.series[2].a.on.includes(3))
+})
+
+test('modules that draw on the capacitor show as working only while paid for', () => {
+  // A hardener-like module needing 50 GJ every second from 100 GJ, no recharge: two cycles, then off.
+  const r = run(ship({ modules: [{ index: 5, need: 50, cycle: 1 }] }), ship({ hull: layer(1e6) }), {}, {}, 1000)
+  assert.ok(r.series[0].a.on.includes(5))
+  assert.ok(!r.series.at(-1).a.on.includes(5))
+})
+
+test('drones: in the bay until sent, then on their way, then at the target; sentries stay by their ship', () => {
+  const drone = gun({ kind: 'drone', typeId: 2488, count: 5, speed: 1000, optimal: 0, falloff: 0 })
+  const r = run(ship({ weapons: [drone] }), ship({ hull: layer(1e6) }), {}, {}, 5000)
+  const at = (t) => r.series.find((p) => p.t >= t).a.dr[0]
+  assert.equal(at(0)[0], 2488)
+  assert.equal(at(0)[1], 5)
+  // 5 km at 1 km/s: about half way at 2.5 s, there after 5 s.
+  const mid = at(2.6)[2]
+  assert.ok(mid > 0.3 && mid < 0.7, `half way: ${mid}`)
+  assert.equal(at(6)[2], 1)
+  const sentry = gun({ kind: 'drone', typeId: 23561, count: 2, speed: 1e-5 })
+  const s = run(ship({ weapons: [sentry] }), ship({ hull: layer(1e6) }), {}, {}, 5000)
+  assert.equal(s.series[1].a.dr[0][3], 1)
+})
+
+test('a destroyed ship shows nothing at work', () => {
+  const r = run(ship({ weapons: [gun({ moduleIndex: 1, damage: [1000, 0, 0, 0] })] }), ship({ hull: layer(100), weapons: [gun({ moduleIndex: 2 })] }), {}, {}, 1000)
+  assert.deepEqual(r.series.at(-1).b.on, [])
+})

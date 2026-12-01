@@ -2611,6 +2611,90 @@ html.overlay-mode body {
 .combat-map .map-bg {
   fill: var(--bg);
 }
+/* Zoom: the wheel or these buttons, over the map's top-left corner */
+.combat-map-wrap {
+  position: relative;
+}
+.combat-zoom {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  gap: 4px;
+  z-index: 1;
+}
+.combat-zoom button {
+  min-width: 26px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+}
+/* Drones in the replay: small diamonds in their side's colour */
+.combat-map .drone {
+  stroke: none;
+}
+.combat-map .drone-a {
+  fill: var(--accent);
+}
+.combat-map .drone-b {
+  fill: rgb(255, 123, 114);
+}
+/* Modules at work at the replay's moment */
+.combat-module-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.combat-modules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.combat-modules > .muted {
+  width: 72px;
+}
+.combat-module {
+  position: relative;
+  display: inline-flex;
+  border-radius: 6px;
+  padding: 2px;
+  border: 1px solid transparent;
+  transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.combat-module.idle {
+  opacity: 0.35;
+}
+.combat-modules-a .combat-module.on {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.combat-modules-b .combat-module.on {
+  border-color: rgba(255, 123, 114, 0.7);
+  box-shadow: 0 0 6px rgba(255, 123, 114, 0.4);
+}
+.combat-module.hot {
+  border-color: var(--warn);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 60%, transparent);
+}
+.combat-module.out {
+  opacity: 0.6;
+  border-color: var(--bad-fill);
+}
+.combat-module.out::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: linear-gradient(45deg, transparent 46%, var(--bad-fill) 46%, var(--bad-fill) 54%, transparent 54%);
+}
+.combat-module-count {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--text);
+  text-shadow: 0 0 2px #000;
+}
 .combat-map .map-grid {
   fill: none;
   stroke: color-mix(in srgb, var(--muted) 12%, transparent);
