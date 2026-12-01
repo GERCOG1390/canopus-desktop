@@ -365,7 +365,7 @@ export function Arbitrage() {
                     <td className="num">
                       {fmtIsk(d.sell, true)}
                       {d.checked === false && <div className="muted small">{translate('не проверено')}</div>}
-                      {d.perDay !== undefined && <div className={`small ${d.perDay < 1 ? 'warn' : 'muted'}`}>{`${fmtNum(Math.round(d.perDay * 10) / 10)} ${translate('в день')}`}</div>}
+                      {d.perDay !== undefined && (d.perDay < 1 ? <div className="small warn-text">{translate('продаётся реже раза в день')}</div> : <div className="small muted">{`${fmtNum(Math.round(d.perDay * 10) / 10)} ${translate('в день')}`}</div>)}
                     </td>
                     <td className="num good">{fmtIsk(d.profit, true)}</td>
                     <td className="num">{pct(d.margin)}</td>

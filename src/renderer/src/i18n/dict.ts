@@ -2593,6 +2593,10 @@ export const EXACT: Record<string, string> = {
   "Выход переработки, %: NPC-станция со всеми навыками V — 69,6": "Reprocessing yield, %: an NPC station with all skills V — 69.6",
   "Добыто с лун за 30 дней": "Mined from moons in 30 days",
   "руда, Jita buy": "ore, Jita buy",
+  "Симулятор оценивает бой, а не предсказывает его": "The simulator estimates a fight, it doesn't predict it",
+  "Любой бой в EVE Online — это уникальное сочетание действий пилотов, удачи и случая: промахов и попаданий, срабатывания модулей вроде ECM и многого другого. Команда Canopus старается, чтобы симулятор как можно точнее показывал то, что произойдёт с вами в космосе, но стопроцентной точности он не гарантирует. Считайте его подсказкой — решение всегда за вами.": "Every fight in EVE Online is a unique mix of what the pilots do, luck and chance: misses and hits, modules such as ECM landing or not, and much more. The Canopus team works to make the simulator show as closely as it can what will happen to you in space, but it can't promise 100% accuracy. Take it as a guide — the decision is always yours.",
+  "Больше не показывать": "Don't show again",
+  "ОК": "OK",
 }
 
 /** Dynamic strings: full-match patterns; $1… are translated recursively. */

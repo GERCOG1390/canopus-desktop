@@ -9,6 +9,7 @@ import { addScenario, decodeScenario, encodeScenario, removeScenario, type Saved
 import { compareFights, explainChange, historyPush, historyRedo, historyStart, historyUndo, summarize, type Change, type FightSummary } from '../../shared/combatCompare.ts'
 import { FleetPanel } from './components/FleetPanel'
 import { AppProvider, useApp, useLang } from './AppContext'
+import { CombatNotice } from './components/CombatNotice'
 import { ChargePicker } from './components/ChargePicker'
 import { AttrIcon } from './components/Icon'
 import { Glyph } from './components/Glyph'
@@ -312,6 +313,7 @@ function Simulator() {
 
   return (
     <div className="combat">
+      <CombatNotice />
       <header className="combat-head">
         <h1>Симуляция боя</h1>
         <Tabs

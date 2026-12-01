@@ -16,5 +16,5 @@ export function SaleNote({ p, fallback }: { p?: Price; fallback?: ReactNode }) {
   else if (s.perDay !== undefined) parts.push(`${translate('продаётся в день:')} ${fmtNum(Math.round(s.perDay))}`)
   if (!s.checked) parts.push(translate('история торгов не проверена'))
   if (!parts.length) return <>{fallback}</>
-  return <span className={s.perDay !== undefined && s.perDay < 1 ? 'warn' : 'muted'}>{parts.join(' · ')}</span>
+  return <span className={s.perDay !== undefined && s.perDay < 1 ? 'warn-text' : 'muted'}>{parts.join(' · ')}</span>
 }

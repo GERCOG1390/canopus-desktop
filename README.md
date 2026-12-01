@@ -83,6 +83,7 @@ Your characters, fits from the same dogma engine as the desktop app, the market,
 - **Tracking and guidance disruptors and sensor dampeners** now work in the fight, by script, with falloff, stacking penalties and the target's resistance — thanks to a forum report. **Missiles fly**: their damage lands after the flight. E-war works only once its ship has a lock.
 - The replay shows **each side's modules at work**, second by second — lit while they cycle, orange when overheated, crossed out when burnt — and **drones** flying out and circling their target.
 - **Swap drones** like ammo, on either side. **Zoom** with the mouse wheel, **drag** the map, and go **full screen** with the fight's course over the map.
+- On opening, the simulator says plainly what it is: an estimate of the fight, not a prediction — a fight in the game also turns on what the pilots do, and on luck. Tick **Don't show again** to hide it.
 
 | The fight in full screen |
 |---|
@@ -90,7 +91,7 @@ Your characters, fits from the same dogma engine as the desktop app, the market,
 
 **Small things that save clicks.** **Multibuy** for a fit (hull, modules, a full load of charges, drones, implants and cargo). On an outbid order, **the price that puts it first again** on the game's price step, and its market in the game. How many **skill injectors** a skill plan would take for your pilot, with the Jita price. The sidebar uses the game's own window icons and says on hover what each page holds; Activities is now **PvE**.
 
-Also: What if names what a worse change costs; the app's code ships minified.
+Also: What if names what a worse change costs; the wallet chart keeps its labels at their size on a wide window; the industry rig pickers no longer run over the next field; the arbitrage table marks an item that sells less than once a day in plain words; the jump planner shows the chosen ship; the app's code ships minified.
 
 ## New in 1.5
 
@@ -167,9 +168,9 @@ The fitting engine now needs a newer game-data format: Canopus rebuilds it once 
 - **Boosters**: all 300 combat boosters in the game (147 on the market), one per slot; the bonus always applies and you tick the side effects that struck.
 - Tactical destroyer modes, Triglavian disintegrators (with spool-up), Vorton projectors, smartbombs, Bastion and siege modules, ancillary repairers and the reactive armor hardener. The engine was checked against Pyfa 2.69.3 on 44 fits, with no differences.
 
-| Popular fits | Show Info |
-|---|---|
-| ![Popular fits](docs/screenshots/fit-popular.png) | ![Show Info](docs/screenshots/show-info.png) |
+| Fitting | Popular fits | Show Info |
+|---|---|---|
+| ![Fitting: a Raven Navy Issue with every stat on one screen](docs/screenshots/fitting.png) | ![Popular fits](docs/screenshots/fit-popular.png) | ![Show Info](docs/screenshots/show-info.png) |
 
 ### Combat simulator
 A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste, a bare hull, a **killmail** or a **pilot's recent losses** on zKillboard.

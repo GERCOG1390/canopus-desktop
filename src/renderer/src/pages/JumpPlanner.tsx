@@ -99,7 +99,7 @@ export default function JumpPlanner() {
         <div className="jump-form">
           <label>
             Корабль с прыжковым двигателем
-            <SearchBox placeholder={ship ? tn(ship.n, lang) : 'Archon, Revelation, Rhea, Rorqual…'} search={(q) => searchTypesSde(q, lang, { categories: [CATEGORY.SHIP] })} onSelect={(t) => setShipId(t.id)} clearOnSelect />
+            <SearchBox placeholder="Archon, Revelation, Rhea, Rorqual…" initial={ship ? tn(ship.n, lang) : ''} search={(q) => searchTypesSde(q, lang, { categories: [CATEGORY.SHIP] })} onSelect={(t) => setShipId(t.id)} />
           </label>
           <label>
             Откуда

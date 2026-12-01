@@ -64,6 +64,8 @@ export interface Settings {
   previews: PreviewSettings
   assistant: AssistantSettings
   radar: RadarSettings
+  /** The pilot ticked "Don't show again" on the combat simulator's notice. */
+  combatNoticeHidden?: boolean
 }
 
 export type ThemeId = 'canopus' | 'photon' | 'amarr' | 'caldari' | 'gallente' | 'minmatar'

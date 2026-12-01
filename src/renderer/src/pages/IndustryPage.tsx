@@ -348,7 +348,7 @@ function Calculator() {
               ))}
             </select>
           </label>
-          <label title="Риги на сокращение материалов и времени; их сила зависит от безопасности системы (null ×2,1, low ×1,9 для производства)">
+          <label className="rig-field" title="Риги на сокращение материалов и времени; их сила зависит от безопасности системы (null ×2,1, low ×1,9 для производства)">
             Риги ME / TE
             <span className="row rig-pick">
               {(['me', 'te'] as const).map((k) => (

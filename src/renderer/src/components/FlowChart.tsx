@@ -1,14 +1,13 @@
 // Income and expense by day: bars up and down from a zero line, hover for the day's numbers. Colors checked
 // with the dataviz validator against the card surface; direction also tells the two apart.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fmtIsk } from '../lib/format'
 import { flowLimit } from '../../../shared/uiFormat'
 import type { DayFlow } from '../../../shared/walletStats'
 
 const INCOME = '#2fa98a'
 const EXPENSE = '#e0614b'
-const W = 1000
 const H = 220
 const PAD = { top: 14, bottom: 24, left: 74, right: 8 }
 
@@ -16,6 +15,16 @@ const shortDay = (day: string): string => day.slice(8) + '.' + day.slice(5, 7)
 
 export function FlowChart({ days }: { days: DayFlow[] }) {
   const [hover, setHover] = useState<number | null>(null)
+  // Drawn at the width it is shown at, so the labels stay at their size on a wide window instead of growing with it.
+  const box = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(1000)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setW(Math.max(320, Math.round(el.clientWidth))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   // One side's huge day is cut at the limit, its value written next to it; hover still gives the exact numbers.
   const limit = flowLimit(days.flatMap((d) => [d.income, -d.expense]))
   const top = Math.max(1, Math.min(limit, Math.max(...days.map((d) => d.income))))
@@ -28,7 +37,7 @@ export function FlowChart({ days }: { days: DayFlow[] }) {
   const bar = Math.max(2, Math.min(step - 2, 22))
   const h = hover === null ? null : days[hover]
   return (
-    <div style={{ position: 'relative' }}>
+    <div ref={box} style={{ position: 'relative' }}>
       <div className="row muted small" style={{ gap: 14, marginBottom: 4 }}>
         <span>
           <i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: INCOME, marginRight: 6 }} />

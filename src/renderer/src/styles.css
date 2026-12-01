@@ -5900,6 +5900,14 @@ label.file-button:hover {
   margin-top: 0;
   gap: 4px;
 }
+/* Two pickers in one field: it takes two columns, or the TE picker runs over the next field. */
+.calc-form label.rig-field {
+  grid-column: span 2;
+}
+.rig-pick select {
+  flex: 1;
+  min-width: 0;
+}
 .yield-input {
   width: 72px;
 }
@@ -6661,4 +6669,18 @@ label.file-button:hover {
 }
 .brand-mark {
   display: flex;
+}
+
+/* Combat simulator notice on opening */
+.combat-notice {
+  max-width: 560px;
+}
+.combat-notice p {
+  margin: 0;
+  line-height: 1.55;
+}
+.combat-notice-actions {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
 }
