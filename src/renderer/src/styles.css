@@ -2720,15 +2720,16 @@ html.overlay-mode body {
   opacity: 1;
   font-weight: 600;
 }
-/* Drones in the replay: small diamonds in their side's colour */
-.combat-map .drone {
-  stroke: none;
+/* Drones in the replay: small round markers with the drone's icon, ringed in their side's colour */
+.combat-map .drone circle {
+  fill: var(--bg);
+  stroke-width: 1.5;
 }
-.combat-map .drone-a {
-  fill: var(--accent);
+.combat-map .drone-a circle {
+  stroke: var(--accent);
 }
-.combat-map .drone-b {
-  fill: rgb(255, 123, 114);
+.combat-map .drone-b circle {
+  stroke: rgb(255, 123, 114);
 }
 /* Modules at work at the replay's moment */
 .combat-module-strip {

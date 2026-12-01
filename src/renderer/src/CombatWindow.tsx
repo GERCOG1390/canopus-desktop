@@ -949,7 +949,13 @@ function TacticalMap({
                 const spread = where < 1 && !sentry ? 6 : ring
                 const x = hx + Math.cos(spin) * spread
                 const y = hy + Math.sin(spin) * spread
-                return <path key={`${side}${typeId}${g}${i}`} d={`M${x},${y - 3.5}L${x + 3.5},${y}L${x},${y + 3.5}L${x - 3.5},${y}Z`} className={`drone drone-${side}`} />
+                // A small round marker with the drone's own icon, ringed in its side's colour.
+                return (
+                  <g key={`${side}${typeId}${g}${i}`} className={`drone drone-${side}`}>
+                    <circle cx={x} cy={y} r={7.5} />
+                    <image href={imageUrl.typeIcon(typeId, 32)} x={x - 6.5} y={y - 6.5} width={13} height={13} clipPath="url(#ship-icon-clip)" />
+                  </g>
+                )
               })
             })
           )}
