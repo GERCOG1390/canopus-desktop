@@ -2443,9 +2443,26 @@ html.overlay-mode body {
   font-size: var(--fs-sm);
   line-height: 1.6;
 }
+/* Fits the side column whatever its width: fixed columns, the layer name gives way first */
+.combat-resists {
+  width: 100%;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
 .combat-resists td,
 .combat-resists th {
-  padding: 2px 6px;
+  padding: 2px 3px;
+}
+.combat-resists th:first-child,
+.combat-resists td:first-child {
+  width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.combat-resists th:last-child,
+.combat-resists td:last-child {
+  width: 19%;
 }
 .combat-fit-list {
   list-style: none;
@@ -2626,6 +2643,82 @@ html.overlay-mode body {
 .combat-zoom button {
   min-width: 26px;
   background: color-mix(in srgb, var(--panel) 85%, transparent);
+}
+/* Drag the empty map to move the view */
+.combat-map .map-bg {
+  cursor: grab;
+}
+/* Full screen: the map fills the screen, the timeline and modules float over it */
+.combat-arena.full {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  padding: 12px;
+  height: 100vh;
+  box-sizing: border-box;
+}
+.combat-arena.full .combat-map-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.combat-arena.full .combat-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+.combat-arena.full .combat-module-strip {
+  position: absolute;
+  left: 24px;
+  bottom: 78px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  backdrop-filter: blur(6px);
+}
+.combat-arena-player {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 18px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  backdrop-filter: blur(6px);
+}
+.combat-overlay {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  width: 320px;
+  max-height: calc(100vh - 160px);
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  backdrop-filter: blur(6px);
+}
+.combat-overlay-head {
+  font-family: var(--font-mono);
+  margin-bottom: 6px;
+}
+.combat-overlay-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-sm);
+}
+.combat-overlay-events li {
+  padding: 3px 0;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.combat-overlay-events li.latest {
+  opacity: 1;
+  font-weight: 600;
 }
 /* Drones in the replay: small diamonds in their side's colour */
 .combat-map .drone {

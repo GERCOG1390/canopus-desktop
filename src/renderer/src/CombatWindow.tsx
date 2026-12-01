@@ -77,6 +77,8 @@ function Simulator() {
   const [defender, setDefender] = useState<CombatPilot | null>(null)
   /** Ammo chosen here for your weapons (module type → charge); the fitting tool's fit is not changed. */
   const [ammoA, setAmmoA] = useState<Record<number, number | undefined>>({})
+  /** Drones chosen here for your fit (drone group index → type); the fitting tool's fit is not changed. */
+  const [dronesA, setDronesA] = useState<Record<number, number>>({})
   const attackerShip = attacker?.fit.shipTypeId
   /** Boosters taken here for the fight; undefined = those of the fit. They act from the first second. */
   const [boostA, setBoostA] = useState<FitBooster[] | undefined>()
@@ -87,6 +89,7 @@ function Simulator() {
     // A scenario being opened brings its own.
     if (keepCourse.current) return
     setAmmoA({})
+    setDronesA({})
     setBoostA(undefined)
     setFleetA(undefined)
   }, [attackerShip])
@@ -94,10 +97,11 @@ function Simulator() {
     if (!attacker) return attacker
     let fit = attacker.fit
     if (Object.keys(ammoA).length) fit = { ...fit, modules: fit.modules.map((m) => (m.typeId in ammoA ? { ...m, chargeTypeId: ammoA[m.typeId] } : m)) }
+    if (Object.keys(dronesA).length) fit = { ...fit, drones: fit.drones.map((d, i) => (i in dronesA ? { ...d, typeId: dronesA[i] } : d)) }
     if (boostA) fit = { ...fit, boosters: boostA }
     if (fleetA) fit = { ...fit, fleet: fleetA.fleet, boosterFits: fleetA.boosterFits }
     return fit === attacker.fit ? attacker : { ...attacker, fit }
-  }, [attacker, ammoA, boostA, fleetA])
+  }, [attacker, ammoA, dronesA, boostA, fleetA])
   const [sc, setSc] = useState<CombatScenario>({ distance: 10_000, speedA: 0, headingA: 0, speedB: 0, headingB: 90, behaviorA: 'orbit', behaviorB: 'orbit' })
   const [maxSpeed, setMaxSpeed] = useState({ a: 1000, b: 1000 })
   const [result, setResult] = useState<CombatResult | null>(null)
@@ -179,6 +183,18 @@ function Simulator() {
   const [pickingYou, setPickingYou] = useState(false)
   // A moment of the fight being replayed on the map; null: the map shows the setup.
   const [replay, setReplay] = useState<number | null>(null)
+  /** The map on the whole screen, with the fight's timeline over it */
+  const stage = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === stage.current && !!stage.current)
+    document.addEventListener('fullscreenchange', on)
+    return () => document.removeEventListener('fullscreenchange', on)
+  }, [])
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void stage.current?.requestFullscreen()
+  }
   // The moment under the mouse on the fight charts: the map shows it while the mouse is there.
   const [preview, setPreview] = useState<number | null>(null)
   const timeline = result?.timeline
@@ -187,7 +203,7 @@ function Simulator() {
   const [bearing, setBearing] = useState(0)
 
   // ---------- Undo: the setup of the fight. Your fit is not in it: it follows the fitting tool. ----------
-  const setup = useMemo<Setup>(() => ({ sc, ammoA, boostA, fleetA, defender }), [sc, ammoA, boostA, fleetA, defender])
+  const setup = useMemo<Setup>(() => ({ sc, ammoA, dronesA, boostA, fleetA, defender }), [sc, ammoA, dronesA, boostA, fleetA, defender])
   const [hist, setHist] = useState(() => historyStart(setup))
   /** A restore is not a new step; and a restored ship keeps the speeds of the restored setup. */
   const restoring = useRef(false)
@@ -209,6 +225,7 @@ function Simulator() {
     keepCourse.current = true
     setSc(s.sc)
     setAmmoA(s.ammoA)
+    setDronesA(s.dronesA ?? {})
     setBoostA(s.boostA)
     setFleetA(s.fleetA)
     setDefender(s.defender)
@@ -263,6 +280,7 @@ function Simulator() {
     setAttacker(s.attacker)
     setSc(s.setup.sc)
     setAmmoA(s.setup.ammoA ?? {})
+    setDronesA(s.setup.dronesA ?? {})
     setBoostA(s.setup.boostA)
     setFleetA(s.setup.fleetA)
     setDefender(s.setup.defender)
@@ -363,6 +381,14 @@ function Simulator() {
                   onReset={Object.keys(ammoA).length ? () => setAmmoA({}) : undefined}
                 />
               )}
+              {you && !pickingYou && (
+                <DronePanel
+                  fit={you.fit}
+                  onDrone={(i, typeId) => setDronesA((d) => ({ ...d, [i]: typeId }))}
+                  note={Object.keys(dronesA).length ? 'Дроны изменены только в симуляторе' : undefined}
+                  onReset={Object.keys(dronesA).length ? () => setDronesA({}) : undefined}
+                />
+              )}
               {ready && !pickingYou && (
                 <SideBlock title="Тактика">
                   <Tactics info={result!.a} ewar={sc.ewarA !== false} onProp={(on) => setProp('a', on)} onEwar={(on) => set({ ewarA: on })} own="Ваши" />
@@ -397,8 +423,28 @@ function Simulator() {
               {error && <div className="warn-box">{error}</div>}
               {ready ? (
                 <Card className="combat-map-card">
-                  <TacticalMap sc={sc} set={set} r={result!} bearing={bearing} setBearing={setBearing} maxSpeed={maxSpeed} replay={preview ?? replay} />
-                  <ModuleStrip r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} t={preview ?? replay} />
+                  <div ref={stage} className={`combat-arena ${full ? 'full' : ''}`}>
+                    <TacticalMap
+                      sc={sc}
+                      set={set}
+                      r={result!}
+                      bearing={bearing}
+                      setBearing={setBearing}
+                      maxSpeed={maxSpeed}
+                      replay={preview ?? replay}
+                      full={full}
+                      onFull={toggleFull}
+                    />
+                    <ModuleStrip r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} t={preview ?? replay} />
+                    {full && (
+                      <>
+                        <FightOverlay r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} t={preview ?? replay} onSeek={setReplay} />
+                        <div className="combat-arena-player">
+                          <Player end={result!.timeline.end} t={replay} setT={setReplay} />
+                        </div>
+                      </>
+                    )}
+                  </div>
                   <div className="combat-timeline">
                     <Player end={result!.timeline.end} t={replay} setT={setReplay} />
                     <EventLane r={result!} cursor={preview ?? replay} onSeek={setReplay} />
@@ -478,6 +524,12 @@ function Simulator() {
                   onCharge={(moduleId, charge) =>
                     setDefender((d) => d && { ...d, fit: { ...d.fit, modules: d.fit.modules.map((m) => (m.typeId === moduleId ? { ...m, chargeTypeId: charge } : m)) } })
                   }
+                />
+              )}
+              {defender && !picking && (
+                <DronePanel
+                  fit={defender.fit}
+                  onDrone={(i, typeId) => setDefender((d) => d && { ...d, fit: { ...d.fit, drones: d.fit.drones.map((x, k) => (k === i ? { ...x, typeId } : x)) } })}
                 />
               )}
               {ready && !picking && (
@@ -588,7 +640,9 @@ function TacticalMap({
   bearing,
   setBearing,
   maxSpeed,
-  replay
+  replay,
+  full,
+  onFull
 }: {
   sc: CombatScenario
   set: (p: Partial<CombatScenario>) => void
@@ -597,11 +651,16 @@ function TacticalMap({
   setBearing: (b: number) => void
   maxSpeed: { a: number; b: number }
   replay: number | null
+  full?: boolean
+  onFull?: () => void
 }) {
   const W = 760
   const H = 480
-  const cx = W / 2
-  const cy = H / 2
+  /** The view moved by dragging the empty map, in map units; Fit puts it back. */
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const panFrom = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
+  const cx = W / 2 + pan.x
+  const cy = H / 2 + pan.y
   const R = Math.min(W, H) / 2 - 22
   const [drag, setDrag] = useState<DragTarget | null>(null)
   const [view, setView] = useState(() => niceRange(Math.max(sc.distance / 0.8, 5_000)))
@@ -652,6 +711,12 @@ function TacticalMap({
   }
   const norm = (deg: number) => ((deg % 360) + 360) % 360
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (panFrom.current) {
+      const p = toSvg(e)
+      const from = panFrom.current
+      setPan({ x: from.px + p.x - from.x, y: from.py + p.y - from.y })
+      return
+    }
     if (!drag || frame) return
     const p = toSvg(e)
     if (drag === 'b') {
@@ -793,8 +858,20 @@ function TacticalMap({
       <button className="ghost small" title={translate('Отдалить (колесо мыши)')} onClick={() => zoomBy(1 / 1.4)}>
         −
       </button>
-      {zoom !== 1 && (
-        <button className="ghost small" title={translate('Вернуть масштаб по размеру боя')} onClick={() => setZoom(1)}>
+      {onFull && (
+        <button className="ghost small" title={translate(full ? 'Выйти из полноэкранного режима (Esc)' : 'На весь экран, с ходом боя поверх карты')} onClick={onFull}>
+          {full ? '⤡' : '⤢'}
+        </button>
+      )}
+      {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (
+        <button
+          className="ghost small"
+          title={translate('Вернуть масштаб по размеру боя')}
+          onClick={() => {
+            setZoom(1)
+            setPan({ x: 0, y: 0 })
+          }}
+        >
           {translate('По размеру')}
         </button>
       )}
@@ -804,8 +881,14 @@ function TacticalMap({
       viewBox={`0 0 ${W} ${H}`}
       onWheel={(e) => zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15)}
       onPointerMove={onMove}
-      onPointerUp={() => setDrag(null)}
-      onPointerLeave={() => setDrag(null)}
+      onPointerUp={() => {
+        setDrag(null)
+        panFrom.current = null
+      }}
+      onPointerLeave={() => {
+        setDrag(null)
+        panFrom.current = null
+      }}
     >
       <defs>
         <marker id="arrow-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -819,7 +902,24 @@ function TacticalMap({
           <circle cx={0.5} cy={0.5} r={0.5} />
         </clipPath>
       </defs>
-      <rect x={0} y={0} width={W} height={H} className="map-bg" />
+      <rect
+        x={0}
+        y={0}
+        width={W}
+        height={H}
+        className="map-bg"
+        onPointerDown={(e) => {
+          // Dragging the empty map moves the view (the ships and arrows have their own drag).
+          const svg = e.currentTarget.ownerSVGElement
+          const m = svg?.getScreenCTM()
+          if (!svg || !m) return
+          const pt = svg.createSVGPoint()
+          pt.x = e.clientX
+          pt.y = e.clientY
+          const p = pt.matrixTransform(m.inverse())
+          panFrom.current = { x: p.x, y: p.y, px: pan.x, py: pan.y }
+        }}
+      />
       {[0.25, 0.5, 0.75, 1].map((f) => (
         <circle key={f} cx={cx} cy={cy} r={R * f} className="map-grid" />
       ))}
@@ -940,7 +1040,7 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
     return set
   }, [series])
   if (!series.length) return null
-  const frame = frameAt(series, t ?? r.timeline.end)
+  const frame = frameAt(series, t ?? 0)
   const side = (key: 'a' | 'b') => {
     const fit = fits[key]
     const f = frame[key]
@@ -954,8 +1054,9 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
       <div className={`combat-modules combat-modules-${key}`}>
         <span className="muted small">{key === 'a' ? translate('Вы') : translate('Противник')}</span>
         {list.map(({ m, i }) => {
-          const state = out.has(i) ? 'out' : hot.has(i) && on.has(i) ? 'hot' : on.has(i) ? 'on' : 'idle'
-          const label = `${tn(getBasic(m.typeId)?.n, lang)}: ${translate(MODULE_STATE[state])}`
+          // Before the replay plays: the modules that work in the fight, without a moment's state.
+          const state = t === null ? 'ready' : out.has(i) ? 'out' : hot.has(i) && on.has(i) ? 'hot' : on.has(i) ? 'on' : 'idle'
+          const label = state === 'ready' ? tn(getBasic(m.typeId)?.n, lang) : `${tn(getBasic(m.typeId)?.n, lang)}: ${translate(MODULE_STATE[state])}`
           return (
             <span key={i} className={`combat-module ${state}`} title={label}>
               <img src={imageUrl.typeIcon(m.typeId, 32)} width={24} height={24} alt="" />
@@ -963,7 +1064,11 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
           )
         })}
         {drones.map(([typeId, count, where], g) => (
-          <span key={`d${g}`} className={`combat-module ${where === 1 ? 'on' : 'idle'}`} title={`${tn(getBasic(typeId)?.n, lang)} ×${count}: ${translate(where < 0 ? 'в отсеке' : where < 1 ? 'летят к цели' : 'атакуют')}`}>
+          <span
+            key={`d${g}`}
+            className={`combat-module ${t === null ? 'ready' : where === 1 ? 'on' : 'idle'}`}
+            title={`${tn(getBasic(typeId)?.n, lang)} ×${count}${t === null ? '' : `: ${translate(where < 0 ? 'в отсеке' : where < 1 ? 'летят к цели' : 'атакуют')}`}`}
+          >
             <img src={imageUrl.typeIcon(typeId, 32)} width={24} height={24} alt="" />
             <span className="combat-module-count">{count}</span>
           </span>
@@ -2292,6 +2397,37 @@ function FightCharts({ r, base, cursor, onPreview, onSeek }: { r: CombatResult; 
 }
 
 /** Every event of the fight in a list, folded away: the lane above shows the important ones. */
+/** Full screen: what has happened so far, newest on top, over the map; a click jumps the replay there. */
+function FightOverlay({ r, fits, t, onSeek }: { r: CombatResult; fits: { a: FitSpec; b: FitSpec }; t: number | null; onSeek: (t: number) => void }) {
+  const now = t ?? r.timeline.end
+  const past = r.timeline.events.filter((e) => e.t <= now + 1e-6)
+  const frame = r.timeline.series.length ? frameAt(r.timeline.series, now) : null
+  return (
+    <div className="combat-overlay">
+      <div className="combat-overlay-head">
+        <b>{duration(now)}</b>
+        {frame && <span className="muted">{` · ${km(frame.distance)}`}</span>}
+      </div>
+      {past.length === 0 ? (
+        <div className="muted small">{translate('Бой только начинается')}</div>
+      ) : (
+        <ol className="combat-overlay-events">
+          {past
+            .slice(-12)
+            .reverse()
+            .map((e, i) => (
+              <li key={`${e.t}${e.side}${e.kind}`} className={i === 0 ? 'latest' : ''} onClick={() => onSeek(e.t)}>
+                <span className="muted">{duration(e.t)}</span> <span className={e.side === 'a' ? 'legend-a' : 'legend-b'}>{e.side === 'a' ? translate('Вы') : translate('Противник')}</span>{' '}
+                {translate(EVENT_TEXT[e.kind])}
+                {e.kind === 'burnout' && e.index !== undefined && <ModuleName fit={e.side === 'a' ? fits.a : fits.b} index={e.index} />}
+              </li>
+            ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
 function FightLog({ r, fits, onSeek }: { r: CombatResult; fits: { a: FitSpec; b: FitSpec }; onSeek: (t: number) => void }) {
   const tl = r.timeline
   if (!tl.events.length && !tl.a.armorResist && !tl.b.armorResist) return null
@@ -2619,6 +2755,61 @@ function AmmoPanel({ fit, onCharge, note, onReset }: { fit: FitSpec; onCharge: (
         <AmmoRow key={moduleId} moduleId={moduleId} count={g.count} charge={g.charge} lang={lang} onCharge={(c) => onCharge(moduleId, c)} />
       ))}
       {note && <div className="muted small">{note}</div>}
+    </div>
+  )
+}
+
+/** The drones of a fit, each group swappable for another drone of the same kind and bandwidth (Hammerhead → Hobgoblin, Vespa…). */
+function DronePanel({ fit, onDrone, note, onReset }: { fit: FitSpec; onDrone: (index: number, typeId: number) => void; note?: string; onReset?: () => void }) {
+  const lang = useLang()
+  const [alts, setAlts] = useState<Record<number, number[]>>({})
+  const key = fit.drones.map((d) => d.typeId).join(',')
+  useEffect(() => {
+    if (!fit.drones.length) return
+    let live = true
+    void (async () => {
+      const catalog = await loadCatalog()
+      const drones = [...catalog.values()].filter((t) => t.slot === 'drone')
+      const own = [...new Set(fit.drones.map((d) => d.typeId))]
+      const groupOf = new Map(own.map((id) => [id, catalog.get(id)?.g]))
+      const pool = drones.filter((t) => [...groupOf.values()].includes(t.g)).map((t) => t.id)
+      // droneBandwidthUsed: light 5, medium 10, heavy and sentries 25.
+      const bw = await window.api.sde.dogmaAttrs([...new Set([...pool, ...own])], [1272])
+      const out: Record<number, number[]> = {}
+      for (const id of own) out[id] = pool.filter((p) => catalog.get(p)?.g === groupOf.get(id) && bw[p]?.[1272] === bw[id]?.[1272])
+      if (live) setAlts(out)
+    })()
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  if (!fit.drones.length) return null
+  return (
+    <div className="ammo-panel">
+      <div className="ammo-title">
+        <span>Дроны</span>
+        {onReset && (
+          <button className="ghost small" onClick={onReset}>
+            Как в фитинге
+          </button>
+        )}
+      </div>
+      {fit.drones.map((d, i) => (
+        <DroneRow key={i} drone={d} lang={lang} options={alts[d.typeId] ?? [d.typeId]} onPick={(typeId) => onDrone(i, typeId)} />
+      ))}
+      {note && <div className="muted small">{note}</div>}
+    </div>
+  )
+}
+
+function DroneRow({ drone, options, lang, onPick }: { drone: FitSpec['drones'][number]; options: number[]; lang: 0 | 1; onPick: (typeId: number) => void }) {
+  const basic = useTypeBasic(drone.typeId)
+  return (
+    <div className="ammo-row">
+      <img className="type-icon" src={imageUrl.typeIcon(drone.typeId, 32)} width={20} height={20} alt="" />
+      <span className="ammo-weapon">{`${drone.count}× ${tn(basic?.n, lang)}`}</span>
+      <ChargePicker charges={options} value={drone.typeId} onChange={(c) => c && onPick(c)} required />
     </div>
   )
 }

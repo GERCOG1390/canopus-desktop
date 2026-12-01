@@ -8,6 +8,8 @@ export interface ScenarioSetup {
   sc: CombatScenario
   /** Your weapons' ammo chosen in the simulator (module type → charge) */
   ammoA: Record<number, number | undefined>
+  /** Drones swapped in the simulator: drone group index in the fit → drone type */
+  dronesA?: Record<number, number>
   boostA?: FitBooster[]
   fleetA?: { fleet?: FleetBoost; boosterFits?: FitSpec[] }
   defender: CombatPilot | null

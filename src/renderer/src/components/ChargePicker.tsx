@@ -52,7 +52,18 @@ function DamageIcons({ types }: { types: number[] }) {
  * Charge selector like the game's: charges grouped Tech I / Tech II / faction…,
  * each with its icon and damage type.
  */
-export function ChargePicker({ charges, value, onChange }: { charges: number[]; value?: number; onChange: (id: number | undefined) => void }) {
+export function ChargePicker({
+  charges,
+  value,
+  onChange,
+  required
+}: {
+  charges: number[]
+  value?: number
+  onChange: (id: number | undefined) => void
+  /** Something has to be picked (drones): no "no charge" line */
+  required?: boolean
+}) {
   const lang = useLang()
   const [open, setOpen] = useState(false)
   const [damage, setDamage] = useState<Record<number, Record<number, number>>>({})
@@ -106,9 +117,11 @@ export function ChargePicker({ charges, value, onChange }: { charges: number[]; 
       </button>
       {open && (
         <div className="charge-menu">
-          <div className={`charge-item ${!value ? 'selected' : ''}`} onClick={() => pick(undefined)}>
-            <span className="charge-name muted">— без заряда —</span>
-          </div>
+          {!required && (
+            <div className={`charge-item ${!value ? 'selected' : ''}`} onClick={() => pick(undefined)}>
+              <span className="charge-name muted">— без заряда —</span>
+            </div>
+          )}
           {groups.map(([label, ids]) => (
             <div key={label}>
               <div className="charge-group">{label}</div>
