@@ -4,12 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Combat simulator — Canopus</title>
-<meta name="description" content="An EVE Online combat simulator: your fit against an opponent, flown second by second with inertia, reloads, capacitor, neuts, webs and scrams, a replay on the tactical map and “Find the best”." />
+<meta name="description" content="An EVE Online combat simulator: your fit against an opponent — a saved fit, a killmail or a pilot’s real losses — flown second by second with inertia, reloads, capacitor, neuts, webs, scrams and disruptors, a replay on the tactical map and “Find the best”." />
 <link rel="canonical" href="https://canopusapp.com/combat-simulator.html" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Canopus" />
 <meta property="og:title" content="Combat simulator — Canopus" />
-<meta property="og:description" content="An EVE Online combat simulator: your fit against an opponent, flown second by second with inertia, reloads, capacitor, neuts, webs and scrams, a replay on the tactical map and “Find the best”." />
+<meta property="og:description" content="An EVE Online combat simulator: your fit against an opponent — a saved fit, a killmail or a pilot’s real losses — flown second by second with inertia, reloads, capacitor, neuts, webs, scrams and disruptors, a replay on the tactical map and “Find the best”." />
 <meta property="og:image" content="https://canopusapp.com/og/combat-simulator.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -96,7 +96,7 @@
     <div>
       <div class="eyebrow">Fly the fight before you take it</div>
       <h1>Combat simulator</h1>
-      <p class="lead" style="max-width: 820px">A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste or a bare hull — and flies the fight over time.</p>
+      <p class="lead" style="max-width: 820px">A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste, a bare hull, a killmail or a pilot’s recent losses — and flies the fight over time.</p>
     </div>
   </div>
 </section>
@@ -110,12 +110,24 @@
   <li>Weapons cycle, reload and spool up; the capacitor drains and recharges; neutralizers and nosferatus bite</li>
   <li>Ancillary repairers run dry, the Reactive Armor Hardener adapts cycle by cycle, an assault damage control fires in bursts</li>
   <li>Applied DPS for every weapon with the reason it’s reduced: tracking, falloff, explosion radius or velocity</li>
-  <li>Webs, painters, scrams and prop modules with falloff and stacking penalties; boosters, fleet boosts and overheating with burnout on either side</li>
+  <li>Webs, painters, scrams, neuts, tracking and guidance disruptors and sensor dampeners (with scripts) with falloff and stacking penalties, working once their ship has a lock; missiles fly to the target</li>
+  <li>Boosters, fleet boosts and overheating with burnout on either side; swap ammo and drones without touching the fit</li>
 </ul>
   </div>
   <figure><img src="shots/simulator.webp" alt="The combat simulator: a Raven Navy Issue against a Tengu" loading="lazy" /></figure>
 </div>
 <div class="feature flip">
+  <div class="feature-text">
+    <h2>Fight the fits pilots really fly</h2>
+    <p>Paste a killmail and the victim’s ship comes with the fit it died in; type a pilot’s name and pick one of their recent losses on zKillboard. From the PvP page or a pilot in Local it’s one click.</p>
+    <ul class="ticks">
+  <li><b>Full screen</b>: the fight fills the screen, with what has happened so far, the modules at work and the replay controls over it</li>
+  <li>Click an event to jump the replay there</li>
+</ul>
+  </div>
+  <figure><img src="screenshots/combat-fullscreen.png" alt="The fight in full screen: the map, the events so far and each side’s modules at work" loading="lazy" /></figure>
+</div>
+<div class="feature">
   <div class="feature-text">
     <h2>What would change the fight</h2>
     <p>The same setup fought from 24 starting distances and with one change at a time — ammo, overheating, prop module, range — and the changes that matter most named, the bad ones too.</p>
@@ -127,10 +139,10 @@
   </div>
   <figure><img src="shots/what-if.webp" alt="What if: the outcome by starting distance, damage by distance and the changes that matter most" loading="lazy" /></figure>
 </div>
-<div class="feature">
+<div class="feature flip">
   <div class="feature-text">
     <h2>Replay and “Find the best”</h2>
-    <p>Replay the fight on the map — shots, hit-point rings, events — with the toughness, capacitor and distance charts as the seek bar.</p>
+    <p>Replay the fight on the map — shots, hit-point rings, events, each side’s modules at work and drones flying out to their target — with the toughness, capacitor and distance charts as the seek bar. Zoom, drag the map, or go full screen with the fight’s course over it.</p>
     <ul class="ticks">
   <li><b>Find the best</b> tries ranges, flying modes, ammo and MWD/AB as real fights and offers the winner</li>
   <li>Shows how it holds if the opponent closes in or keeps away, and names what holds your fit back</li>
@@ -138,7 +150,7 @@
   </div>
   <figure><video class="clip" src="media/combat-replay.mp4" poster="media/combat-replay.jpg" muted loop playsinline preload="none" aria-label="A fight replayed on the tactical map"></video></figure>
 </div>
-<div class="feature flip">
+<div class="feature">
   <div class="feature-text">
     <h2>Missile lab</h2>
     <p>Fire any missile at any ship in 3D: the blast grows at its explosion velocity while the target slips away, both to scale, with the game’s formula next to it. Signature, speed, explosion radius and velocity finally make sense.</p>

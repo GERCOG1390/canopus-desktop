@@ -75,6 +75,23 @@ Your characters, fits from the same dogma engine as the desktop app, the market,
 
 **[Get it on the App Store](https://apps.apple.com/us/app/canopus-for-eve-online/id6829985678)** · iOS / iPadOS 26.5 or later
 
+## New in 1.6
+
+**Fight the fits pilots really fly.** Pick the opponent from a **killmail** — paste a zKillboard or in-game link and the victim's ship comes with the fit it died in — or by a **pilot's name**, from their recent losses on zKillboard. A kill on the PvP page has **Fight this fit**, and each pilot in Local a fight button that loads their latest loss in the ship they fly most.
+
+**More of the fight, modelled and shown.**
+- **Tracking and guidance disruptors and sensor dampeners** now work in the fight, by script, with falloff, stacking penalties and the target's resistance — thanks to a forum report. **Missiles fly**: their damage lands after the flight. E-war works only once its ship has a lock.
+- The replay shows **each side's modules at work**, second by second — lit while they cycle, orange when overheated, crossed out when burnt — and **drones** flying out and circling their target.
+- **Swap drones** like ammo, on either side. **Zoom** with the mouse wheel, **drag** the map, and go **full screen** with the fight's course over the map.
+
+| The fight in full screen |
+|---|
+| ![The fight in full screen: the map, what has happened so far and the modules at work](docs/screenshots/combat-fullscreen.png) |
+
+**Small things that save clicks.** **Multibuy** for a fit (hull, modules, a full load of charges, drones, implants and cargo). On an outbid order, **the price that puts it first again** on the game's price step, and its market in the game. How many **skill injectors** a skill plan would take for your pilot, with the Jita price. The sidebar uses the game's own window icons and says on hover what each page holds; Activities is now **PvE**.
+
+Also: What if names what a worse change costs; the app's code ships minified.
+
 ## New in 1.5
 
 **Combat simulator, reworked around one question — what would change the outcome?**
@@ -144,7 +161,7 @@ The fitting engine now needs a newer game-data format: Canopus rebuilds it once 
 - **Fleet boosts**: command bursts from a booster (hull, Tech II bursts, mindlink) or a saved booster fit, read from CCP's buff data — the strongest of each burst applies, stacking penalties as in the game.
 - **Effects from other ships**: webs, painters, remote shield and armor repair, neutralizers, sensor dampeners, tracking and guidance disruptors (with scripts) and ECM — one module on the hull carrying it, or a whole saved fit such as a logistics cruiser.
 - Fit cost at Jita prices, side-by-side fit comparison and **popular fits from zKillboard** for the same hull.
-- Import / export EFT (mutated modules included), **all your Pyfa fits at once** (several EFT fits or Pyfa's XML file), open fits from your character, current ship, a killmail or Show Info — and **save a fit straight to your in-game fittings**.
+- Import / export EFT (mutated modules included), **all your Pyfa fits at once** (several EFT fits or Pyfa's XML file), open fits from your character, current ship, a killmail or Show Info — and **save a fit straight to your in-game fittings** or copy it as a **Multibuy** list.
 - **Price optimizer**: the same stats for less ISK (cheaper versions of your modules that keep every number of the fit and of the module itself), or the upgrades that add the most to a chosen stat per million ISK within a budget; **All versions** compares every version of a module side by side. Prices are volume-aware Jita sell prices.
 - **Fit snapshot**: the whole fit and its stats on one picture, to copy or save as PNG.
 - **Boosters**: all 300 combat boosters in the game (147 on the market), one per slot; the bonus always applies and you tick the side effects that struck.
@@ -155,10 +172,11 @@ The fitting engine now needs a newer game-data format: Canopus rebuilds it once 
 | ![Popular fits](docs/screenshots/fit-popular.png) | ![Show Info](docs/screenshots/show-info.png) |
 
 ### Combat simulator
-A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste or a bare hull.
+A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste, a bare hull, a **killmail** or a **pilot's recent losses** on zKillboard.
 - **The fight over time**: ships fly under orders (orbit, keep at range, approach, flee, stop or a course you drag on the map) with real inertia and turning; weapons cycle, reload and spool up; the capacitor drains and recharges; neutralizers and nosferatus bite; ancillary repairers run dry; the Reactive Armor Hardener adapts cycle by cycle; an assault damage control fires in bursts.
-- **Replay** the fight on the map — shots, hit-point rings, events — with the toughness, capacitor and distance charts as the seek bar.
-- Applied DPS for every weapon with the reason it's reduced (tracking, falloff, explosion radius or velocity), webs, painters, scrams and prop modules with their falloff and stacking penalties, and who dies first.
+- **Replay** the fight on the map — shots, hit-point rings, events, each side's **modules at work** and **drones** flying out to their target — with the toughness, capacitor and distance charts as the seek bar; zoom, drag the map or go full screen with the fight's course over it.
+- Applied DPS for every weapon with the reason it's reduced (tracking, falloff, explosion radius or velocity); **missiles fly** to the target; webs, painters, scrams, neuts, **tracking and guidance disruptors and sensor dampeners** (with scripts) and prop modules with their falloff and stacking penalties, working once their ship has a lock; and who dies first.
+- **Swap ammo and drones** on either side without touching the fit.
 - **Find the best** tries ranges, flying modes, ammo and MWD/AB as real fights, offers the winner, shows how it holds if the opponent closes in or keeps away, and names what holds your fit back.
 - **What if**: 24 starting distances and one change at a time (ammo, overheating, prop module, range), with the changes that matter most named.
 - **Compare with a baseline**, **undo / redo**, one timeline for the replay and the charts, and **scenarios** to save or share as one line of text.
@@ -217,7 +235,7 @@ New Eden at the real coordinates from the SDE, rotate and zoom, region and syste
 |---|---|---|
 | ![Route safety](docs/screenshots/route-safety.png) | ![Jump planner](docs/screenshots/jump-planner.png) | ![Wormholes](docs/screenshots/wormholes.png) |
 
-### Activities
+### PvE
 - **Military Campaigns** — every faction campaign with its progress, the objectives with their rewards and your own contribution.
 - **Freelance Jobs** — every public job with type, reward per unit, pool left and the jumps from you; filters the game doesn't have (any number of hidden corporations, minimum reward, within N jumps), alerts for new matching jobs; your jobs and your corporation's projects.
 - **Signatures** — copy the probe scanner and Canopus remembers the signatures per system, marks new and vanished ones and tells what to expect at each site.
@@ -231,7 +249,7 @@ New Eden at the real coordinates from the SDE, rotate and zoom, region and syste
 - Market browser with the in-game category tree, prices in Jita, Amarr, Dodixie, Rens and Hek, the order book and 90-day history.
 - **Arbitrage between trade hubs** by market category, walked through the real order books: what you can actually buy and sell at a profit after tax, with a **cargo hold** field for the profit of one trip and the best load.
 - **Honest numbers**: what selling really fetches (a slow item's lone listing is checked against its real trades), batches bought up the order book, sales tax and broker's fee from your skills and standings.
-- Loot appraisal (English or Russian names), LP store, your orders with outbid detection.
+- Loot appraisal (English or Russian names), LP store, your orders with outbid detection — an outbid order shows **the price that puts it first again** (on the game's price step) and opens its market in the game.
 - **My trades**: real profit per item from your wallet (sales matched to earlier purchases), sales tax and broker fees.
 - **Price alerts** at Jita — in the tray and optionally on Discord; **public contracts** that beat Jita; **injectors and SP**: what SP costs you and a skill-farm month.
 - **Production chain**: everything an item takes, build or buy at each step, with a multibuy list. **Invention** with every decryptor compared. **Ore for minerals**: the cheapest compressed-ore mix for a mineral list.
@@ -245,14 +263,14 @@ New Eden at the real coordinates from the SDE, rotate and zoom, region and syste
 
 ### Character, mail and fleet
 - **All characters** on one screen: where they are and in what, skill queue, ISK, industry, PI, jump fatigue, clone jump.
-- Overview, skill queue and a **skill planner** with the best remap or **two remaps** along a long plan, attributes with implants, jump clones, assets with Jita valuation, wallet, contracts, loyalty points, standings and jump fatigue.
+- Overview, skill queue and a **skill planner** with the best remap or **two remaps** along a long plan and **how many skill injectors** it would take, attributes with implants, jump clones, assets with Jita valuation, wallet, contracts, loyalty points, standings and jump fatigue.
 - **Net worth**, the **wallet day by day** with CSV export, **mission agents** and a **mutaplasmid** calculator.
 - **Blueprint library** across all characters: search by blueprint or by what it makes, ME / TE / runs, where it is.
 - **Contacts**, **calendar**, **EVE mail** and **fleet** management — invite, move and kick members.
 - **Fleet vs doctrine** — your fleet checked against a saved doctrine, hull by hull.
 - **Doctrines** — paste a fleet's fits as EFT: who of your characters can fly each one and how long the rest need to train, the cost in Jita and a Multibuy list.
 - **Tray and desktop notifications** for every character: skill queue running out, PI extractors, finished industry jobs, jump fatigue, outbid market orders, jump clone ready.
-- zKillboard statistics and recent fights with the victim's fit.
+- zKillboard statistics and recent fights with the victim's fit — and **fight that fit** in the simulator.
 
 ### Streaming
 Widgets for OBS (Browser source), served by Canopus on this computer only: your ship, the current system (optionally 2–60 minutes late, against stream sniping), the session's wallet change with kills and losses, and a killfeed from zKillboard.

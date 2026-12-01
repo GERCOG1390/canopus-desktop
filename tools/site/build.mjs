@@ -415,7 +415,7 @@ files['fitting.html'] = featurePage({
     {
       title: 'Show Info for everything',
       text: 'Every ship, module and skill opens a panel like the game’s: attributes with their icons, a readable Effects tab, the skill tree with your levels, variations, reprocessing and hub prices.',
-      items: ['Import and export EFT (mutated modules included) and Pyfa’s XML', 'Open fits from your character, current ship, a killmail or Show Info', '<b>Save a fit straight to your in-game fittings</b>'],
+      items: ['Import and export EFT (mutated modules included) and Pyfa’s XML', 'Open fits from your character, current ship, a killmail or Show Info', '<b>Save a fit straight to your in-game fittings</b>, or copy it as a <b>Multibuy</b> list: hull, modules, a full load of charges, drones, implants and cargo'],
       img: 'screenshots/show-info.png',
       alt: 'Show Info panel for a ship'
     }
@@ -427,8 +427,8 @@ files['combat-simulator.html'] = featurePage({
   title: 'Combat simulator',
   eyebrow: 'Fly the fight before you take it',
   description:
-    'An EVE Online combat simulator: your fit against an opponent, flown second by second with inertia, reloads, capacitor, neuts, webs and scrams, a replay on the tactical map and “Find the best”.',
-  lead: 'A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste or a bare hull — and flies the fight over time.',
+    'An EVE Online combat simulator: your fit against an opponent — a saved fit, a killmail or a pilot’s real losses — flown second by second with inertia, reloads, capacitor, neuts, webs, scrams and disruptors, a replay on the tactical map and “Find the best”.',
+  lead: 'A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste, a bare hull, a killmail or a pilot’s recent losses — and flies the fight over time.',
   sections: [
     {
       title: 'The fight, second by second',
@@ -437,10 +437,18 @@ files['combat-simulator.html'] = featurePage({
         'Weapons cycle, reload and spool up; the capacitor drains and recharges; neutralizers and nosferatus bite',
         'Ancillary repairers run dry, the Reactive Armor Hardener adapts cycle by cycle, an assault damage control fires in bursts',
         'Applied DPS for every weapon with the reason it’s reduced: tracking, falloff, explosion radius or velocity',
-        'Webs, painters, scrams and prop modules with falloff and stacking penalties; boosters, fleet boosts and overheating with burnout on either side'
+        'Webs, painters, scrams, neuts, tracking and guidance disruptors and sensor dampeners (with scripts) with falloff and stacking penalties, working once their ship has a lock; missiles fly to the target',
+        'Boosters, fleet boosts and overheating with burnout on either side; swap ammo and drones without touching the fit'
       ],
       img: 'shots/simulator.webp',
       alt: 'The combat simulator: a Raven Navy Issue against a Tengu'
+    },
+    {
+      title: 'Fight the fits pilots really fly',
+      text: 'Paste a killmail and the victim’s ship comes with the fit it died in; type a pilot’s name and pick one of their recent losses on zKillboard. From the PvP page or a pilot in Local it’s one click.',
+      items: ['<b>Full screen</b>: the fight fills the screen, with what has happened so far, the modules at work and the replay controls over it', 'Click an event to jump the replay there'],
+      img: 'screenshots/combat-fullscreen.png',
+      alt: 'The fight in full screen: the map, the events so far and each side’s modules at work'
     },
     {
       title: 'What would change the fight',
@@ -451,7 +459,7 @@ files['combat-simulator.html'] = featurePage({
     },
     {
       title: 'Replay and “Find the best”',
-      text: 'Replay the fight on the map — shots, hit-point rings, events — with the toughness, capacitor and distance charts as the seek bar.',
+      text: 'Replay the fight on the map — shots, hit-point rings, events, each side’s modules at work and drones flying out to their target — with the toughness, capacitor and distance charts as the seek bar. Zoom, drag the map, or go full screen with the fight’s course over it.',
       items: ['<b>Find the best</b> tries ranges, flying modes, ammo and MWD/AB as real fights and offers the winner', 'Shows how it holds if the opponent closes in or keeps away, and names what holds your fit back'],
       img: 'media/combat-replay.mp4',
       alt: 'A fight replayed on the tactical map'
@@ -539,7 +547,7 @@ files['market-industry.html'] = featurePage({
     {
       title: 'Market',
       text: 'The in-game category tree, prices in Jita, Amarr, Dodixie, Rens and Hek, the order book and 90-day history.',
-      items: ['<b>Arbitrage between hubs</b> walked through the real order books, with a cargo hold field: the profit of one trip and the best load', 'Loot appraisal, LP store, your orders with outbid detection, price alerts', '<b>My trades</b>: real profit per item from your wallet'],
+      items: ['<b>Arbitrage between hubs</b> walked through the real order books, with a cargo hold field: the profit of one trip and the best load', 'Loot appraisal, LP store, price alerts; your orders with outbid detection — the price that puts an outbid order first again, on the game’s price step, and its market in the game', '<b>My trades</b>: real profit per item from your wallet'],
       img: 'screenshots/arbitrage.png',
       alt: 'Arbitrage between trade hubs'
     },
@@ -569,7 +577,7 @@ files['character.html'] = featurePage({
   sections: [
     {
       title: 'Overview',
-      text: 'Skill queue and a <b>skill planner</b> with the best remap or two remaps along a long plan, attributes with implants, jump clones, assets with Jita valuation, contracts, loyalty points and standings.',
+      text: 'Skill queue and a <b>skill planner</b> with the best remap or two remaps along a long plan and how many skill injectors it would take, attributes with implants, jump clones, assets with Jita valuation, contracts, loyalty points and standings.',
       items: ['<b>Net worth</b> and the <b>wallet day by day</b> with CSV export', '<b>Blueprint library</b> across all characters', '<b>Doctrines</b>: who can fly each fit and how long the rest need to train'],
       img: 'screenshots/overview.png',
       alt: 'Character overview'
