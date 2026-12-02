@@ -37,13 +37,14 @@ const n0 = (v: number) => v.toLocaleString(locale(), { maximumFractionDigits: 0 
 const n1 = (v: number) => v.toLocaleString(locale(), { maximumFractionDigits: 1 })
 const km = (m: number) => `${n1(m / 1000)} км`
 
-export function FitGraph({ fit, skills }: { fit: FitSpec; skills: SkillSource }) {
+/** `initial`: a target to start from, such as the opponent of a simulated fight, and the distance for the speed and signature axes. */
+export function FitGraph({ fit, skills, initial }: { fit: FitSpec; skills: SkillSource; initial?: { target?: Partial<GraphTarget>; atKm?: number } }) {
   const [others, setOthers] = useState<FitSpec[]>([])
-  const [target, setTarget] = useState<GraphTarget>({ sig: 130, speed: 230, angle: 90, ownEwar: true })
+  const [target, setTarget] = useState<GraphTarget>({ sig: 130, speed: 230, angle: 90, ownEwar: true, ...initial?.target })
   const [hover, setHover] = useState<number | null>(null)
   const [axis, setAxis] = useState<GraphAxis>('distance')
   /** km, for the speed and signature axes */
-  const [atKm, setAtKm] = useState(10)
+  const [atKm, setAtKm] = useState(initial?.atKm ?? 10)
   const fits = [fit, ...others]
   const stats = useAsync(() => Promise.all(fits.map((f) => window.api.fit.calculate(f, skills))), [JSON.stringify(fits), JSON.stringify(skills)])
 

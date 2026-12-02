@@ -6684,3 +6684,49 @@ label.file-button:hover {
   align-items: center;
   margin-top: 6px;
 }
+
+/* Live reading at the end of each side's module row: the damage landing now and the speed. */
+.combat-live {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.combat-live b {
+  color: var(--text);
+}
+.combat-hover-read {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fit picker: hulls under their class (frigates, destroyers, cruisers…) */
+.combat-fit-list li.fit-class {
+  display: block;
+  padding: 0;
+  cursor: default;
+}
+.combat-fit-list li.fit-class:hover {
+  background: none;
+}
+.fit-class-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 4px;
+  cursor: pointer;
+  font-size: var(--fs-sm, 12px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+}
+.fit-class-head:hover {
+  color: var(--text);
+}
+.fit-class-hulls {
+  list-style: none;
+  margin: 2px 0 6px;
+  padding: 0 0 0 10px;
+}

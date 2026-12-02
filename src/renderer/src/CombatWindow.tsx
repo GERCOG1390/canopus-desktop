@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CombatDirection, CombatEffect, CombatPilot, CombatResult, CombatScenario, CombatSideInfo } from '../../shared/combat'
 import type { Candidate, CombatAdvice, Problem, Rated } from '../../shared/combatAdvice'
-import { frameAt, type Behavior, type Timeline, type TimelineEvent, type TimelinePoint } from '../../shared/combatTimeline'
+import { frameAt, recentDps, type Behavior, type Timeline, type TimelineEvent, type TimelinePoint } from '../../shared/combatTimeline'
 import type { FitBooster, FitSpec, FittableType, FleetBoost, SavedFit, SkillSource } from '../../shared/fit'
 import type { HeatPolicy } from '../../shared/heat.ts'
 import { outcomeBands, rankLevers, type CombatExplore, type Lever, type OutcomeKind } from '../../shared/combatExplore.ts'
@@ -10,6 +10,8 @@ import { compareFights, explainChange, historyPush, historyRedo, historyStart, h
 import { FleetPanel } from './components/FleetPanel'
 import { AppProvider, useApp, useLang } from './AppContext'
 import { CombatNotice } from './components/CombatNotice'
+import { FitGraph } from './pages/FitGraph'
+import { InfoProvider } from './components/InfoContext'
 import { ChargePicker } from './components/ChargePicker'
 import { AttrIcon } from './components/Icon'
 import { Glyph } from './components/Glyph'
@@ -22,6 +24,8 @@ import { parseKillRef } from '../../shared/killLink.ts'
 import { fixed, fmtNum } from './lib/format'
 import { chargesFor, fromEft, fromEsiItems, loadCatalog, toEft } from './lib/fitting'
 import { groupByShip, loadGameFits, type GameFitting } from './lib/gameFits'
+import { byShipClass } from '../../shared/shipClasses.ts'
+import type { L10n } from '../../shared/sde'
 import { CATEGORY, getBasic, searchTypesSde, tn, useTypeBasic, useTypeBasics } from './lib/sde'
 import { locale, translate } from './i18n'
 
@@ -32,7 +36,7 @@ const LAYER_ICONS = { shield: 263, armor: 265, hull: 9 }
 const LAYER_NAMES = { shield: 'Щит', armor: 'Броня', hull: 'Корпус' } as const
 
 /** How the fight is computed: shown under the results. */
-const MODEL_NOTE = 'Бой считается шаг за шагом: корабли движутся с инерцией, оружие стреляет циклами и перезаряжается, дезинтеграторы раскручиваются, накопитель тратится и восстанавливается, у анцилларных ремонтников кончаются заряды, нейтрализаторы и носферату работают по накопителю. Турели: шанс попадания 0,5^((ω·40 000 / (наводка·сигнатура))² + (max(0, d − оптимал) / фоллоф)²), с учётом Wrecking-попаданий. Ракеты: min(1, S/E, (S/E·Ve/Vt)^drf). Часовые дроны считаются как турели. Reactive Armor Hardener подстраивается под урон по броне каждый цикл. Цель надо захватить: дальность и время захвата считаются, дроны уходят только в пределах контроля. Без накопителя активные хардены отключаются. Assault Damage Control включается, когда остаётся половина HP. Перегрев: нагрев стоек, урон соседним модулям и выгорание по формулам игры, средними значениями. Командные бонусы берутся из панели «Флотские бонусы». Не учитываются: ECM, дампы и дизрапторы, время полёта ракет, наводка мобильных дронов (те, что поспевают за целью, бьют в полную силу). Значения средние, без случайных промахов.'
+const MODEL_NOTE = 'Бой считается шаг за шагом: корабли движутся с инерцией, оружие стреляет циклами и перезаряжается, дезинтеграторы раскручиваются, накопитель тратится и восстанавливается, у анцилларных ремонтников кончаются заряды, нейтрализаторы и носферату работают по накопителю. Турели: шанс попадания 0,5^((ω·40 000 / (наводка·сигнатура))² + (max(0, d − оптимал) / фоллоф)²), с учётом Wrecking-попаданий. Ракеты: min(1, S/E, (S/E·Ve/Vt)^drf). Часовые дроны считаются как турели. Reactive Armor Hardener подстраивается под урон по броне каждый цикл. Цель надо захватить: дальность и время захвата считаются, дроны уходят только в пределах контроля. Без накопителя активные хардены отключаются. Assault Damage Control включается, когда остаётся половина HP. Перегрев: нагрев стоек, урон соседним модулям и выгорание по формулам игры, средними значениями. Командные бонусы берутся из панели «Флотские бонусы». Дизрапторы наводки и наведения и сенсорные дампферы работают по скриптам, с фоллофом, штрафом за стакинг и сопротивлением цели, когда их корабль захватил цель; ракеты летят до цели, и урон приходит после полёта. Не учитываются: ECM, наводка мобильных дронов (те, что поспевают за целью, бьют в полную силу). Значения средние, без случайных промахов.'
 
 const n1 = (v: number) => v.toLocaleString(locale(), { maximumFractionDigits: 1 })
 const km = (m: number) => `${(m / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} км`
@@ -452,6 +456,7 @@ function Simulator() {
                     <EventLane r={result!} cursor={preview ?? replay} onSeek={setReplay} />
                     <FightCharts r={result!} base={baseline?.result} cursor={replay} onPreview={setPreview} onSeek={setReplay} />
                     <FightLog r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} onSeek={setReplay} />
+                    <TargetGraph r={result!} pilot={you ?? attacker!} distance={sc.distance} />
                     <Shortcuts />
                   </div>
                   <div className="combat-presets">
@@ -1081,6 +1086,11 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
             <span className="combat-module-count">{count}</span>
           </span>
         ))}
+        {t !== null && (
+          <span className="combat-live" title={translate('Урон по цели за последние 20 с после её резистов и скорость корабля в этот момент')}>
+            <b>{n1(recentDps(series, t, key))}</b> DPS · <b>{n1(f.v)}</b> {translate('м/с')}
+          </span>
+        )}
       </div>
     )
   }
@@ -1493,7 +1503,10 @@ function OpponentPicker({
   )
 }
 
-/** Fits grouped by hull: click a hull to open its fits, click a fit to pick it. */
+/**
+ * Fits grouped by hull, the hulls by class as in the game (frigates, destroyers, cruisers… from small to big): click a
+ * class to fold it, a hull to open its fits, a fit to pick it.
+ */
 function ShipFitList<T>({
   groups,
   fitName,
@@ -1508,29 +1521,55 @@ function ShipFitList<T>({
   lang: 0 | 1
 }) {
   const [open, setOpen] = useState<Set<number>>(new Set(groups.length === 1 ? [groups[0].shipTypeId] : []))
-  const toggle = (id: number) =>
-    setOpen((prev) => {
+  const [folded, setFolded] = useState<Set<number>>(new Set())
+  const flip = (set: (f: (prev: Set<number>) => Set<number>) => void, id: number) =>
+    set((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
+  const classIds = [...new Set(groups.map((g) => getBasic(g.shipTypeId)?.g).filter((g): g is number => !!g))].sort((a, b) => a - b)
+  const classKey = classIds.join(',')
+  const [classNames, setClassNames] = useState<Record<number, L10n>>({})
+  useEffect(() => {
+    if (classKey) void window.api.sde.groupNames(classKey.split(',').map(Number)).then(setClassNames)
+  }, [classKey])
+  const classes = byShipClass(
+    groups.map((g) => {
+      const b = getBasic(g.shipTypeId)
+      return { group: b?.g ?? 0, mass: b?.mass ?? 0, item: g }
+    }),
+    (id) => tn(classNames[id], lang)
+  )
+  const hull = (g: { shipTypeId: number; fits: T[] }) => (
+    <li key={g.shipTypeId} className="fit-ship-group">
+      <div className="fit-ship-head" onClick={() => flip(setOpen, g.shipTypeId)}>
+        <span className="mt-caret">{open.has(g.shipTypeId) ? '▾' : '▸'}</span>
+        <img src={imageUrl.typeIcon(g.shipTypeId, 32)} width={24} height={24} alt="" />
+        <ShipName id={g.shipTypeId} lang={lang} />
+        <span className="muted small">{g.fits.length}</span>
+      </div>
+      {open.has(g.shipTypeId) &&
+        g.fits.map((f) => (
+          <div key={fitKey(f)} className="fit-ship-fit" onClick={() => onPick(f)} translate="no">
+            {fitName(f)}
+          </div>
+        ))}
+    </li>
+  )
+  // One class only, or classes not known yet: the hulls alone.
+  if (classes.length <= 1) return <ul className="combat-fit-list">{groups.map(hull)}</ul>
   return (
     <ul className="combat-fit-list">
-      {groups.map((g) => (
-        <li key={g.shipTypeId} className="fit-ship-group">
-          <div className="fit-ship-head" onClick={() => toggle(g.shipTypeId)}>
-            <span className="mt-caret">{open.has(g.shipTypeId) ? '▾' : '▸'}</span>
-            <img src={imageUrl.typeIcon(g.shipTypeId, 32)} width={24} height={24} alt="" />
-            <ShipName id={g.shipTypeId} lang={lang} />
-            <span className="muted small">{g.fits.length}</span>
+      {classes.map((c) => (
+        <li key={c.group} className="fit-class">
+          <div className="fit-class-head" onClick={() => flip(setFolded, c.group)}>
+            <span className="mt-caret">{folded.has(c.group) ? '▸' : '▾'}</span>
+            <span className="grow">{tn(classNames[c.group], lang) || '…'}</span>
+            <span className="muted small">{c.items.length}</span>
           </div>
-          {open.has(g.shipTypeId) &&
-            g.fits.map((f) => (
-              <div key={fitKey(f)} className="fit-ship-fit" onClick={() => onPick(f)} translate="no">
-                {fitName(f)}
-              </div>
-            ))}
+          {!folded.has(c.group) && <ul className="fit-class-hulls">{c.items.map(hull)}</ul>}
         </li>
       ))}
     </ul>
@@ -2398,9 +2437,43 @@ function FightCharts({ r, base, cursor, onPreview, onSeek }: { r: CombatResult; 
         <span className="legend-a">Вы</span>
         <span className="legend-b">Противник</span>
         {base && <span className="legend-base">Опорный вариант</span>}
-        {at && <span className="muted small">{`${duration(at.t)} · ${Math.round(toughness(r.a, at.a))}% / ${Math.round(toughness(r.b, at.b))}% · ${km(at.distance)} · ${n1(at.a.v)} / ${n1(at.b.v)} м/с`}</span>}
+        {at && (
+          <span className="muted small combat-hover-read">
+            {`${duration(at.t)} · ${translate('прочность')} ${Math.round(toughness(r.a, at.a))}% / ${Math.round(toughness(r.b, at.b))}% · ${translate('накопитель')} ${Math.round(at.a.c * 100)}% / ${Math.round(at.b.c * 100)}%${at.a.heat !== undefined || at.b.heat !== undefined ? ` · ${translate('нагрев')} ${Math.round((at.a.heat ?? 0) * 100)}% / ${Math.round((at.b.heat ?? 0) * 100)}%` : ''} · ${translate('урон')} ${n1(recentDps(pts, at.t, 'a'))} / ${n1(recentDps(pts, at.t, 'b'))} DPS · ${km(at.distance)} · ${n1(at.a.v)} / ${n1(at.b.v)} ${translate('м/с')}`}
+          </span>
+        )}
       </div>
     </div>
+  )
+}
+
+/**
+ * The fitting tool's damage graph against this fight's opponent: its signature and speed as in the fight (with your
+ * webs and painters already in them), at the fight's starting distance. Shows how far the fit is from landing well:
+ * over distance, or the target's speed and signature. Drawn only when opened.
+ */
+function TargetGraph({ r, pilot, distance }: { r: CombatResult; pilot: CombatPilot; distance: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="combat-log combat-target-graph" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="muted small">График урона против этой цели</summary>
+      {open && (
+        <>
+          <p className="muted small">
+            Цель — как в бою: её сигнатура и скорость уже с вашими вебами и пейнтерами. Переключите ось на скорость или сигнатуру цели, чтобы увидеть, сколько не хватает до хорошего попадания.
+          </p>
+          {/* The graph names items with Show Info links; this window has no Show Info panel, so they stay plain. */}
+          <InfoProvider>
+            <FitGraph
+              key={`${r.b.shipTypeId}:${Math.round(r.b.signature)}:${Math.round(r.b.speed)}`}
+              fit={pilot.fit}
+              skills={pilot.skills}
+              initial={{ target: { sig: Math.round(r.b.signature), speed: Math.round(r.b.speed), angle: 90, ownEwar: false, shooterSpeed: Math.round(r.a.speed) }, atKm: Math.round(distance / 100) / 10 }}
+            />
+          </InfoProvider>
+        </>
+      )}
+    </details>
   )
 }
 

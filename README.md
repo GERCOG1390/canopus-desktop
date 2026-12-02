@@ -75,6 +75,14 @@ Your characters, fits from the same dogma engine as the desktop app, the market,
 
 **[Get it on the App Store](https://apps.apple.com/us/app/canopus-for-eve-online/id6829985678)** · iOS / iPadOS 26.5 or later
 
+## New in 1.6.1
+
+Four requests from a forum pilot, all in the combat simulator:
+- **What lands now**: while the replay plays, each side's damage on the target over the last 20 seconds and its speed, next to its modules; hovering the charts names the capacitor (and heat) too.
+- **Damage graph against this target**: the fitting tool's graph inside the simulator, with the opponent's signature and speed as in the fight — switch the axis to the target's speed or signature to see how far your fit is from landing well.
+- **Ships by class** when picking a fit: frigates, destroyers, cruisers… as in the game, each class folding away.
+- The simulator's notes now say what 1.6 added: disruptors, dampeners and missile flight.
+
 ## New in 1.6
 
 **Fight the fits pilots really fly.** Pick the opponent from a **killmail** — paste a zKillboard or in-game link and the victim's ship comes with the fit it died in — or by a **pilot's name**, from their recent losses on zKillboard. A kill on the PvP page has **Fight this fit**, and each pilot in Local a fight button that loads their latest loss in the ship they fly most.
@@ -176,6 +184,7 @@ The fitting engine now needs a newer game-data format: Canopus rebuilds it once 
 A separate window that pits your fit against an opponent — any saved fit, one of your in-game fits, an EFT paste, a bare hull, a **killmail** or a **pilot's recent losses** on zKillboard.
 - **The fight over time**: ships fly under orders (orbit, keep at range, approach, flee, stop or a course you drag on the map) with real inertia and turning; weapons cycle, reload and spool up; the capacitor drains and recharges; neutralizers and nosferatus bite; ancillary repairers run dry; the Reactive Armor Hardener adapts cycle by cycle; an assault damage control fires in bursts.
 - **Replay** the fight on the map — shots, hit-point rings, events, each side's **modules at work** and **drones** flying out to their target — with the toughness, capacitor and distance charts as the seek bar; zoom, drag the map or go full screen with the fight's course over it.
+- **What lands now**: each side's damage on the target over the last 20 seconds and its speed, live through the replay; and the fitting tool's **damage graph against this target**, with its signature and speed as in the fight.
 - Applied DPS for every weapon with the reason it's reduced (tracking, falloff, explosion radius or velocity); **missiles fly** to the target; webs, painters, scrams, neuts, **tracking and guidance disruptors and sensor dampeners** (with scripts) and prop modules with their falloff and stacking penalties, working once their ship has a lock; and who dies first.
 - **Swap ammo and drones** on either side without touching the fit.
 - **Find the best** tries ranges, flying modes, ammo and MWD/AB as real fights, offers the winner, shows how it holds if the opponent closes in or keeps away, and names what holds your fit back.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { frameAt, lockTime, adaptRah, application, dependsOnStayingAway, applyDamage, dampened, disrupted, isSentry, rahResist, recharge, runTimeline, stackedMultiplier, TIMELINE_MAX_SEC, turretMultiplier } from './combatTimeline.ts'
+import { frameAt, recentDps, lockTime, adaptRah, application, dependsOnStayingAway, applyDamage, dampened, disrupted, isSentry, rahResist, recharge, runTimeline, stackedMultiplier, TIMELINE_MAX_SEC, turretMultiplier } from './combatTimeline.ts'
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`)
 const layer = (hp, r = 0) => ({ hp, resist: [r, r, r, r], ehp: hp })
@@ -859,4 +859,16 @@ test('drones: in the bay until sent, then on their way, then at the target; sent
 test('a destroyed ship shows nothing at work', () => {
   const r = run(ship({ weapons: [gun({ moduleIndex: 1, damage: [1000, 0, 0, 0] })] }), ship({ hull: layer(100), weapons: [gun({ moduleIndex: 2 })] }), {}, {}, 1000)
   assert.deepEqual(r.series.at(-1).b.on, [])
+})
+
+test('recentDps: the damage landing lately, not since the start', () => {
+  const side = (dealt) => ({ s: 1, a: 1, h: 1, c: 1, v: 0, dealt })
+  // 100 a second for 10 s out of reach (nothing), then 300 a second once in reach.
+  const series = Array.from({ length: 41 }, (_, t) => ({ t, distance: 0, transversal: 0, pos: { ax: 0, ay: 0, bx: 0, by: 0 }, a: side(t === 0 ? 0 : t <= 10 ? 0 : 300), b: side(t === 0 ? 0 : 50) }))
+  assert.equal(recentDps(series, 0, 'a'), 0)
+  close(recentDps(series, 10, 'a'), 0)
+  close(recentDps(series, 40, 'a'), 300)
+  close(recentDps(series, 20, 'a'), 150) // 10 s of nothing and 10 s of 300 in the last 20
+  close(recentDps(series, 5, 'b'), 50) // early: as long as the fight so far
+  close(recentDps(series, 40, 'a', 5), 300)
 })

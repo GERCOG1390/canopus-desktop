@@ -1049,6 +1049,22 @@ function atWork(s: State, t: number): Pick<SidePoint, 'on' | 'hot' | 'out' | 'dr
   return { on: [...on].sort((a, b) => a - b), ...(hot.length ? { hot } : {}), ...(out.length ? { out } : {}), ...(dr.length ? { dr } : {}) }
 }
 
+/** How long the live damage reading looks back: two cycles of most long-cycle weapons (cruise launchers, large guns). */
+export const RECENT_DPS_SEC = 20
+
+/**
+ * Damage a side dealt over the last seconds of the replay before `t`, per second, after the target's resists: the
+ * damage that is landing now, as the ships close in or pull apart. Each sample holds the damage dealt since the one
+ * before it; early in the fight the window is as long as the fight so far.
+ */
+export function recentDps(series: TimelinePoint[], t: number, side: 'a' | 'b', window = RECENT_DPS_SEC): number {
+  if (!series.length || t <= series[0].t) return 0
+  const from = Math.max(series[0].t, t - window)
+  let sum = 0
+  for (const p of series) if (p.t > from && p.t <= t + 1e-9) sum += p[side].dealt
+  return sum / (t - from)
+}
+
 export function frameAt(series: TimelinePoint[], t: number): TimelinePoint {
   if (t <= series[0].t) return series[0]
   const last = series[series.length - 1]
