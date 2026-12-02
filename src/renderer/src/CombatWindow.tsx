@@ -24,8 +24,7 @@ import { parseKillRef } from '../../shared/killLink.ts'
 import { fixed, fmtNum } from './lib/format'
 import { chargesFor, fromEft, fromEsiItems, loadCatalog, toEft } from './lib/fitting'
 import { groupByShip, loadGameFits, type GameFitting } from './lib/gameFits'
-import { byShipClass } from '../../shared/shipClasses.ts'
-import type { L10n } from '../../shared/sde'
+import { bySection, useShipSections } from './lib/shipSections'
 import { CATEGORY, getBasic, searchTypesSde, tn, useTypeBasic, useTypeBasics } from './lib/sde'
 import { locale, translate } from './i18n'
 
@@ -1504,8 +1503,8 @@ function OpponentPicker({
 }
 
 /**
- * Fits grouped by hull, the hulls by class as in the game (frigates, destroyers, cruisers… from small to big): click a
- * class to fold it, a hull to open its fits, a fit to pick it.
+ * Fits grouped by hull, the hulls under the market's ship sections as in the fitting tool (frigates, destroyers,
+ * cruisers… from small to big): click a section to fold it, a hull to open its fits, a fit to pick it.
  */
 function ShipFitList<T>({
   groups,
@@ -1529,19 +1528,11 @@ function ShipFitList<T>({
       else next.add(id)
       return next
     })
-  const classIds = [...new Set(groups.map((g) => getBasic(g.shipTypeId)?.g).filter((g): g is number => !!g))].sort((a, b) => a - b)
-  const classKey = classIds.join(',')
-  const [classNames, setClassNames] = useState<Record<number, L10n>>({})
-  useEffect(() => {
-    if (classKey) void window.api.sde.groupNames(classKey.split(',').map(Number)).then(setClassNames)
-  }, [classKey])
-  const classes = byShipClass(
-    groups.map((g) => {
-      const b = getBasic(g.shipTypeId)
-      return { group: b?.g ?? 0, mass: b?.mass ?? 0, item: g }
-    }),
-    (id) => tn(classNames[id], lang)
+  const { sections, sectionOf } = useShipSections(
+    groups.map((g) => g.shipTypeId),
+    lang
   )
+  const classes = bySection(groups, (g) => g.shipTypeId, sections, sectionOf)
   const hull = (g: { shipTypeId: number; fits: T[] }) => (
     <li key={g.shipTypeId} className="fit-ship-group">
       <div className="fit-ship-head" onClick={() => flip(setOpen, g.shipTypeId)}>
@@ -1558,18 +1549,18 @@ function ShipFitList<T>({
         ))}
     </li>
   )
-  // One class only, or classes not known yet: the hulls alone.
+  // One section only, or sections not known yet: the hulls alone.
   if (classes.length <= 1) return <ul className="combat-fit-list">{groups.map(hull)}</ul>
   return (
     <ul className="combat-fit-list">
       {classes.map((c) => (
-        <li key={c.group} className="fit-class">
-          <div className="fit-class-head" onClick={() => flip(setFolded, c.group)}>
-            <span className="mt-caret">{folded.has(c.group) ? '▸' : '▾'}</span>
-            <span className="grow">{tn(classNames[c.group], lang) || '…'}</span>
+        <li key={c.id} className="fit-class">
+          <div className="fit-class-head" onClick={() => flip(setFolded, c.id)}>
+            <span className="mt-caret">{folded.has(c.id) ? '▸' : '▾'}</span>
+            <span className="grow">{c.node ? tn(c.node.n, lang) : translate('Прочие')}</span>
             <span className="muted small">{c.items.length}</span>
           </div>
-          {!folded.has(c.group) && <ul className="fit-class-hulls">{c.items.map(hull)}</ul>}
+          {!folded.has(c.id) && <ul className="fit-class-hulls">{c.items.map(hull)}</ul>}
         </li>
       ))}
     </ul>

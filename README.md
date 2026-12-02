@@ -81,7 +81,7 @@ Requests from forum pilots, all in the combat simulator:
 - **Overheat what you choose**, as in the game: a whole rack (highs, mids, lows) or module by module. Each module shows how long it lasts if the chosen ones stay overheated without a break — by the game's heat formulas, with your skills and the rack neighbours that take damage too.
 - **What lands now**: while the replay plays, each side's damage on the target over the last 20 seconds and its speed, next to its modules; hovering the charts names the capacitor (and heat) too.
 - **Damage graph against this target**: the fitting tool's graph inside the simulator, with the opponent's signature and speed as in the fight — switch the axis to the target's speed or signature to see how far your fit is from landing well.
-- **Ships by class** when picking a fit: frigates, destroyers, cruisers… as in the game, each class folding away.
+- **Ships in sections** when picking a fit, as in the fitting tool and the game's market: frigates, destroyers, cruisers… capital ships, special edition ships, each section folding away; your in-game fits on the character page too.
 - The simulator's notes now say what 1.6 added: disruptors, dampeners and missile flight.
 
 ## New in 1.6

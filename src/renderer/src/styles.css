@@ -6770,3 +6770,11 @@ label.file-button:hover {
 .combat-heat-choice p {
   margin: 2px 0 0;
 }
+.ship-section-row td {
+  padding-top: 12px;
+  font-size: var(--fs-sm, 12px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+}

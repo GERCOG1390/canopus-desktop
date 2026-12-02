@@ -10,6 +10,8 @@ import { GameButton } from '../../components/GameButton'
 import { deleteGameFit, SCOPE } from '../../lib/gameActions'
 import { getBasic, tn, useTypeBasics } from '../../lib/sde'
 import { useAsync } from '../../lib/useAsync'
+import { bySection, useShipSections } from '../../lib/shipSections'
+import { translate } from '../../i18n'
 import { ScopeHint } from '.'
 
 interface Asset {
@@ -53,6 +55,12 @@ export default function Fittings({ id }: { id: number }) {
     (x) => x.name,
     lang
   )
+  // Hulls under the market's ship sections, as in the fitting tool: frigates, destroyers, cruisers…
+  const { sections, sectionOf } = useShipSections(
+    groups.map((g) => g.shipTypeId),
+    lang
+  )
+  const sectioned = bySection(groups, (g) => g.shipTypeId, sections, sectionOf)
   const toggleShip = (ship: number) =>
     setOpenShips((prev) => {
       const next = new Set(prev)
@@ -94,7 +102,13 @@ export default function Fittings({ id }: { id: number }) {
         ) : (
           <table className="table ship-fit-groups">
             <tbody>
-              {groups.map((g) => {
+              {sectioned.map((sec) => [
+                sectioned.length > 1 && (
+                  <tr key={`s${sec.id}`} className="ship-section-row">
+                    <td colSpan={4}>{sec.node ? tn(sec.node.n, lang) : translate('Прочие')}</td>
+                  </tr>
+                ),
+                ...sec.items.map((g) => {
                 // While filtering every matching hull is open.
                 const shipOpen = !!f || openShips.has(g.shipTypeId)
                 return (
@@ -110,7 +124,8 @@ export default function Fittings({ id }: { id: number }) {
                     lang={lang}
                   />
                 )
-              })}
+              })
+              ])}
             </tbody>
           </table>
         )}
