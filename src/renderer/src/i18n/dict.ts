@@ -2597,6 +2597,7 @@ export const EXACT: Record<string, string> = {
   "Любой бой в EVE Online — это уникальное сочетание действий пилотов, удачи и случая: промахов и попаданий, срабатывания модулей вроде ECM и многого другого. Команда Canopus старается, чтобы симулятор как можно точнее показывал то, что произойдёт с вами в космосе, но стопроцентной точности он не гарантирует. Считайте его подсказкой — решение всегда за вами.": "Every fight in EVE Online is a unique mix of what the pilots do, luck and chance: misses and hits, modules such as ECM landing or not, and much more. The Canopus team works to make the simulator show as closely as it can what will happen to you in space, but it can't promise 100% accuracy. Take it as a guide — the decision is always yours.",
   "Больше не показывать": "Don't show again",
   "ОК": "OK",
+  "← Все корабли": "← All ships",
   "Хаи": "Highs",
   "Миды": "Mids",
   "Лоу": "Lows",

@@ -10,8 +10,8 @@ import { GameButton } from '../../components/GameButton'
 import { deleteGameFit, SCOPE } from '../../lib/gameActions'
 import { getBasic, tn, useTypeBasics } from '../../lib/sde'
 import { useAsync } from '../../lib/useAsync'
-import { bySection, useShipSections } from '../../lib/shipSections'
-import { translate } from '../../i18n'
+import { SHIPS_MARKET_GROUP } from '../../lib/shipSections'
+import { MarketTree } from '../../components/MarketTree'
 import { ScopeHint } from '.'
 
 interface Asset {
@@ -55,12 +55,11 @@ export default function Fittings({ id }: { id: number }) {
     (x) => x.name,
     lang
   )
-  // Hulls under the market's ship sections, as in the fitting tool: frigates, destroyers, cruisers…
-  const { sections, sectionOf } = useShipSections(
-    groups.map((g) => g.shipTypeId),
-    lang
-  )
-  const sectioned = bySection(groups, (g) => g.shipTypeId, sections, sectionOf)
+  // Without a filter the hulls are in the fitting tool's market tree; a hull picked there shows its fits.
+  const [hull, setHull] = useState<number | null>(null)
+  const ids = groups.map((g) => g.shipTypeId)
+  const treeKey = `gamefits:${[...ids].sort((a, b) => a - b).join(',')}`
+  const shown = f ? groups : groups.filter((g) => g.shipTypeId === hull)
   const toggleShip = (ship: number) =>
     setOpenShips((prev) => {
       const next = new Set(prev)
@@ -100,17 +99,20 @@ export default function Fittings({ id }: { id: number }) {
         ) : !fits.length ? (
           <Empty>Фитов нет</Empty>
         ) : (
+          <>
+          {!f && hull === null && (
+            <MarketTree root={SHIPS_MARKET_GROUP} order="size" filter={{ key: treeKey, ids }} onPick={setHull} className="ship-tree" />
+          )}
+          {!f && hull !== null && (
+            <button className="ghost small" onClick={() => setHull(null)}>
+              ← Все корабли
+            </button>
+          )}
           <table className="table ship-fit-groups">
             <tbody>
-              {sectioned.map((sec) => [
-                sectioned.length > 1 && (
-                  <tr key={`s${sec.id}`} className="ship-section-row">
-                    <td colSpan={4}>{sec.node ? tn(sec.node.n, lang) : translate('Прочие')}</td>
-                  </tr>
-                ),
-                ...sec.items.map((g) => {
-                // While filtering every matching hull is open.
-                const shipOpen = !!f || openShips.has(g.shipTypeId)
+              {shown.map((g) => {
+                // While filtering every matching hull is open; a hull picked in the tree too.
+                const shipOpen = !!f || g.shipTypeId === hull || openShips.has(g.shipTypeId)
                 return (
                   <ShipGroupRows
                     key={g.shipTypeId}
@@ -124,10 +126,10 @@ export default function Fittings({ id }: { id: number }) {
                     lang={lang}
                   />
                 )
-              })
-              ])}
+              })}
             </tbody>
           </table>
+          </>
         )}
       </Card>
     </>

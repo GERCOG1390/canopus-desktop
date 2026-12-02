@@ -6701,35 +6701,6 @@ label.file-button:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* Fit picker: hulls under their class (frigates, destroyers, cruisers…) */
-.combat-fit-list li.fit-class {
-  display: block;
-  padding: 0;
-  cursor: default;
-}
-.combat-fit-list li.fit-class:hover {
-  background: none;
-}
-.fit-class-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 6px 4px;
-  cursor: pointer;
-  font-size: var(--fs-sm, 12px);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-2);
-  border-bottom: 1px solid var(--border);
-}
-.fit-class-head:hover {
-  color: var(--text);
-}
-.fit-class-hulls {
-  list-style: none;
-  margin: 2px 0 6px;
-  padding: 0 0 0 10px;
-}
 
 /* Overheat choice: a rack at a time or module by module, with how long each lasts */
 .combat-heat-choice {
@@ -6770,11 +6741,10 @@ label.file-button:hover {
 .combat-heat-choice p {
   margin: 2px 0 0;
 }
-.ship-section-row td {
-  padding-top: 12px;
-  font-size: var(--fs-sm, 12px);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-2);
-  border-bottom: 1px solid var(--border);
+.combat-fit-tree {
+  max-height: 360px;
+  min-height: 0;
+}
+.combat-fit-hull {
+  margin-top: 8px;
 }

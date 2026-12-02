@@ -24,7 +24,8 @@ import { parseKillRef } from '../../shared/killLink.ts'
 import { fixed, fmtNum } from './lib/format'
 import { chargesFor, fromEft, fromEsiItems, loadCatalog, toEft } from './lib/fitting'
 import { groupByShip, loadGameFits, type GameFitting } from './lib/gameFits'
-import { bySection, useShipSections } from './lib/shipSections'
+import { SHIPS_MARKET_GROUP } from './lib/shipSections'
+import { MarketTree } from './components/MarketTree'
 import { CATEGORY, getBasic, searchTypesSde, tn, useTypeBasic, useTypeBasics } from './lib/sde'
 import { locale, translate } from './i18n'
 
@@ -1503,8 +1504,8 @@ function OpponentPicker({
 }
 
 /**
- * Fits grouped by hull, the hulls under the market's ship sections as in the fitting tool (frigates, destroyers,
- * cruisers… from small to big): click a section to fold it, a hull to open its fits, a fit to pick it.
+ * Fits by hull, the hulls in the same market tree as the fitting tool's ship browser (Frigates, Cruisers… then their
+ * subgroups), showing only the hulls that have fits. Clicking a hull with one fit picks it; with more, lists them.
  */
 function ShipFitList<T>({
   groups,
@@ -1519,51 +1520,43 @@ function ShipFitList<T>({
   onPick: (f: T) => void
   lang: 0 | 1
 }) {
-  const [open, setOpen] = useState<Set<number>>(new Set(groups.length === 1 ? [groups[0].shipTypeId] : []))
-  const [folded, setFolded] = useState<Set<number>>(new Set())
-  const flip = (set: (f: (prev: Set<number>) => Set<number>) => void, id: number) =>
-    set((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  const { sections, sectionOf } = useShipSections(
-    groups.map((g) => g.shipTypeId),
-    lang
-  )
-  const classes = bySection(groups, (g) => g.shipTypeId, sections, sectionOf)
-  const hull = (g: { shipTypeId: number; fits: T[] }) => (
-    <li key={g.shipTypeId} className="fit-ship-group">
-      <div className="fit-ship-head" onClick={() => flip(setOpen, g.shipTypeId)}>
-        <span className="mt-caret">{open.has(g.shipTypeId) ? '▾' : '▸'}</span>
-        <img src={imageUrl.typeIcon(g.shipTypeId, 32)} width={24} height={24} alt="" />
-        <ShipName id={g.shipTypeId} lang={lang} />
-        <span className="muted small">{g.fits.length}</span>
-      </div>
-      {open.has(g.shipTypeId) &&
-        g.fits.map((f) => (
+  const [hull, setHull] = useState<number | null>(null)
+  const ids = groups.map((g) => g.shipTypeId)
+  const key = `fits:${[...ids].sort((a, b) => a - b).join(',')}`
+  const open = groups.find((g) => g.shipTypeId === hull)
+  if (open)
+    return (
+      <div className="combat-fit-hull">
+        <button className="ghost small" onClick={() => setHull(null)}>
+          ← Все корабли
+        </button>
+        <div className="fit-ship-head">
+          <img src={imageUrl.typeIcon(open.shipTypeId, 32)} width={24} height={24} alt="" />
+          <ShipName id={open.shipTypeId} lang={lang} />
+          <span className="muted small">{open.fits.length}</span>
+        </div>
+        {open.fits.map((f) => (
           <div key={fitKey(f)} className="fit-ship-fit" onClick={() => onPick(f)} translate="no">
             {fitName(f)}
           </div>
         ))}
-    </li>
-  )
-  // One section only, or sections not known yet: the hulls alone.
-  if (classes.length <= 1) return <ul className="combat-fit-list">{groups.map(hull)}</ul>
+      </div>
+    )
   return (
-    <ul className="combat-fit-list">
-      {classes.map((c) => (
-        <li key={c.id} className="fit-class">
-          <div className="fit-class-head" onClick={() => flip(setFolded, c.id)}>
-            <span className="mt-caret">{folded.has(c.id) ? '▸' : '▾'}</span>
-            <span className="grow">{c.node ? tn(c.node.n, lang) : translate('Прочие')}</span>
-            <span className="muted small">{c.items.length}</span>
-          </div>
-          {!folded.has(c.id) && <ul className="fit-class-hulls">{c.items.map(hull)}</ul>}
-        </li>
-      ))}
-    </ul>
+    // The tree's ⓘ buttons need Show Info's state; this window has no Show Info panel.
+    <InfoProvider>
+      <MarketTree
+        root={SHIPS_MARKET_GROUP}
+        order="size"
+        filter={{ key, ids }}
+        onPick={(id) => {
+          const g = groups.find((x) => x.shipTypeId === id)
+          if (g?.fits.length === 1) onPick(g.fits[0])
+          else if (g) setHull(id)
+        }}
+        className="ship-tree combat-fit-tree"
+      />
+    </InfoProvider>
   )
 }
 
