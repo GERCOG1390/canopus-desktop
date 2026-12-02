@@ -398,7 +398,7 @@ function Simulator() {
               {ready && !pickingYou && (
                 <SideBlock title="Тактика">
                   <Tactics info={result!.a} ewar={sc.ewarA !== false} onProp={(on) => setProp('a', on)} onEwar={(on) => set({ ewarA: on })} own="Ваши" />
-                  <HeatPicker info={result!.a} value={sc.heatA} onChange={(heatA) => set({ heatA })} outcome={result!.timeline.a.heat} fit={you?.fit} />
+                  <HeatPicker info={result!.a} value={sc.heatA} onChange={(heatA) => set({ heatA })} only={sc.heatOnlyA} onOnly={(heatOnlyA) => set({ heatOnlyA })} outcome={result!.timeline.a.heat} fit={(you ?? attacker)?.fit} />
                 </SideBlock>
               )}
               {ready && !pickingYou && (
@@ -542,7 +542,7 @@ function Simulator() {
               {ready && !picking && (
                 <SideBlock title="Тактика">
                   <Tactics info={result!.b} ewar={sc.ewarB !== false} onProp={(on) => setProp('b', on)} onEwar={(on) => set({ ewarB: on })} own="Его" />
-                  <HeatPicker info={result!.b} value={sc.heatB} onChange={(heatB) => set({ heatB })} outcome={result!.timeline.b.heat} fit={defender!.fit} />
+                  <HeatPicker info={result!.b} value={sc.heatB} onChange={(heatB) => set({ heatB })} only={sc.heatOnlyB} onOnly={(heatOnlyB) => set({ heatOnlyB })} outcome={result!.timeline.b.heat} fit={defender!.fit} />
                 </SideBlock>
               )}
               {ready && !picking && (
@@ -1818,7 +1818,24 @@ const HEAT_LABEL: Record<HeatPolicy, string> = {
  * How a side overheats: not at all, until a module of the rack is worn to 60% and then off (how pilots pulse heat),
  * or until things burn out. With what the fight did to its modules.
  */
-function HeatPicker({ info, value, onChange, outcome, fit }: { info: CombatSideInfo; value?: HeatPolicy; onChange: (v: HeatPolicy) => void; outcome?: CombatResult['timeline']['a']['heat']; fit?: FitSpec }) {
+function HeatPicker({
+  info,
+  value,
+  onChange,
+  only,
+  onOnly,
+  outcome,
+  fit
+}: {
+  info: CombatSideInfo
+  value?: HeatPolicy
+  onChange: (v: HeatPolicy) => void
+  /** The modules chosen to overheat; every one that can when not given */
+  only?: number[]
+  onOnly: (only: number[] | undefined) => void
+  outcome?: CombatResult['timeline']['a']['heat']
+  fit?: FitSpec
+}) {
   if (!info.heatable) return null
   const v = value ?? (info.fittedHot ? 'burn' : 'off')
   const burnt = outcome?.modules.filter((m) => m.burnt !== null) ?? []
@@ -1835,6 +1852,7 @@ function HeatPicker({ info, value, onChange, outcome, fit }: { info: CombatSideI
           ))}
         </select>
       </div>
+      {v !== 'off' && info.heatMods && info.heatMods.length > 0 && <HeatChoice mods={info.heatMods} only={only} onOnly={onOnly} fit={fit} />}
       {outcome && v !== 'off' && (
         <p className="muted small">
           {`Нагрев стоек до ${Math.round(outcome.peak * 100)}%`}
@@ -1852,6 +1870,64 @@ function HeatPicker({ info, value, onChange, outcome, fit }: { info: CombatSideI
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+const RACK_LABEL = { hi: 'Хаи', med: 'Миды', lo: 'Лоу' } as const
+
+/** Minutes and seconds, short: 1:05 */
+const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
+
+/**
+ * What to overheat, the way it's done in the game: a whole rack or one module at a time. Each module shows how long it
+ * lasts if the chosen ones stay overheated without a break.
+ */
+function HeatChoice({ mods, only, onOnly, fit }: { mods: NonNullable<CombatSideInfo['heatMods']>; only?: number[]; onOnly: (only: number[] | undefined) => void; fit?: FitSpec }) {
+  const lang = useLang()
+  useTypeBasics(mods.map((m) => fit?.modules[m.index]?.typeId ?? 0).filter(Boolean))
+  const all = mods.map((m) => m.index)
+  const chosen = new Set(only ?? all)
+  const apply = (next: Set<number>) => onOnly(all.every((i) => next.has(i)) ? undefined : all.filter((i) => next.has(i)))
+  const flip = (indexes: number[], on: boolean) => {
+    const next = new Set(chosen)
+    for (const i of indexes) {
+      if (on) next.add(i)
+      else next.delete(i)
+    }
+    apply(next)
+  }
+  return (
+    <div className="combat-heat-choice">
+      {(['hi', 'med', 'lo'] as const).map((rack) => {
+        const list = mods.filter((m) => m.rack === rack)
+        if (!list.length) return null
+        const allOn = list.every((m) => chosen.has(m.index))
+        return (
+          <div key={rack} className="combat-heat-rack">
+            <button className={`chip-btn ${allOn ? 'active' : ''}`} title={allOn ? 'Снять перегрев со всей стойки' : 'Перегреть всю стойку'} onClick={() => flip(list.map((m) => m.index), !allOn)}>
+              {RACK_LABEL[rack]}
+            </button>
+            {list.map((m) => {
+              const on = chosen.has(m.index)
+              const name = tn(getBasic(fit?.modules[m.index]?.typeId ?? 0)?.n, lang)
+              const last = m.burnout === null ? translate('держится больше 15 минут') : `${translate('до выгорания')} ${translate(duration(m.burnout))}`
+              return (
+                <button
+                  key={m.index}
+                  className={`combat-heat-mod ${on ? 'on' : ''}`}
+                  title={`${name}: ${translate(on ? 'перегрев' : 'без перегрева')} · ${last}`}
+                  onClick={() => flip([m.index], !on)}
+                >
+                  <img src={imageUrl.typeIcon(fit?.modules[m.index]?.typeId ?? 0, 32)} width={22} height={22} alt="" />
+                  <span className={m.burnout === null ? 'muted' : ''}>{m.burnout === null ? '∞' : mmss(m.burnout)}</span>
+                </button>
+              )
+            })}
+          </div>
+        )
+      })}
+      <p className="muted small">Под модулем — сколько он продержится, если выбранные греть без перерыва (у соседей по стойке тоже копится урон).</p>
     </div>
   )
 }

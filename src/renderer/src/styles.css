@@ -6730,3 +6730,43 @@ label.file-button:hover {
   margin: 2px 0 6px;
   padding: 0 0 0 10px;
 }
+
+/* Overheat choice: a rack at a time or module by module, with how long each lasts */
+.combat-heat-choice {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.combat-heat-rack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.combat-heat-rack .chip-btn {
+  min-width: 52px;
+}
+.combat-heat-mod {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 3px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  opacity: 0.55;
+}
+.combat-heat-mod.on {
+  opacity: 1;
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+.combat-heat-choice p {
+  margin: 2px 0 0;
+}

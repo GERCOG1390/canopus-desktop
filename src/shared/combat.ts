@@ -41,6 +41,9 @@ export interface CombatScenario {
   /** Overheating: off, until modules burn out, or racks taken off in time; undefined = as the fit is set */
   heatA?: HeatPolicy
   heatB?: HeatPolicy
+  /** Which modules each side overheats (indexes in its fit); every one that can when not given */
+  heatOnlyA?: number[]
+  heatOnlyB?: number[]
 }
 
 /** Something one side's modules do to the other at the current distance. */
@@ -112,6 +115,11 @@ export interface CombatSideInfo {
   ehp: number
   hp: { shield: number; armor: number; hull: number }
   resist: { shield: number[]; armor: number[]; hull: number[] }
+  /**
+   * Modules that can run overheated, with seconds until each burns out when the chosen ones run overheated without
+   * a break (null: it lasts beyond 15 minutes)
+   */
+  heatMods?: { index: number; rack: 'hi' | 'med' | 'lo'; burnout: number | null }[]
   /** Weapon reach: turret optimal (+ falloff) or missile flight range, m */
   ranges: { kind: 'turret' | 'missile'; typeId: number; optimal: number; falloff?: number }[]
 }

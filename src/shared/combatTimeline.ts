@@ -172,6 +172,8 @@ export interface Orders {
   sig?: number
   /** Overheating: off, until modules burn out, or racks taken off before they do */
   heat?: HeatPolicy
+  /** Which modules run overheated (indexes); every one that can when not given */
+  heatOnly?: number[]
 }
 
 /**
@@ -512,7 +514,7 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec, distance: numb
     repReloadFlag: false,
     inRange: null,
     idleSum: 0,
-    heat: c.heat && o.heat && o.heat !== 'off' ? new HeatState(c.heat, o.heat) : undefined,
+    heat: c.heat && o.heat && o.heat !== 'off' ? new HeatState(c.heat, o.heat, o.heatOnly) : undefined,
     heatPeak: 0,
     burntAt: new Map(),
     inFlight: []

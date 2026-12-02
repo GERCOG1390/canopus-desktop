@@ -5,7 +5,7 @@ import type { AppliedWeapon, CombatDirection, CombatEffect, CombatPilot, CombatR
 import { fightProblems, rate, searchAdvice, type Candidate, type CombatAdvice, type Rated } from '../../shared/combatAdvice'
 import { application, dampened, dependsOnStayingAway, disrupted, ewarEfficiency, isSentry, runTimeline, stackingPenalty, type Combatant, type Geometry, type Orders, type Tactical, type Timeline } from '../../shared/combatTimeline'
 import type { FitStats, TacticalModule } from '../../shared/fit'
-import type { HeatModule, HeatPolicy } from '../../shared/heat.ts'
+import { burnoutTimes, type HeatModule, type HeatPolicy } from '../../shared/heat.ts'
 import { chargesFor } from '../sde'
 import { summarize } from '../../shared/combatCompare.ts'
 import { outcomeKind, type CombatExplore, type DistancePoint, type Lever, type LeverResult } from '../../shared/combatExplore.ts'
@@ -367,6 +367,22 @@ function combatant(side: Side, propWanted: boolean): Combatant {
   }
 }
 
+/**
+ * The modules a side can overheat, each with how long it lasts when the chosen ones run overheated without a break
+ * (its overheated cycle; a neighbour in the rack can burn too).
+ */
+function heatPlan(side: Side, only: number[] | undefined): CombatSideInfo['heatMods'] {
+  const h = heatOf(side, side.base)
+  if (!h) return undefined
+  const cycles: Record<number, number> = {}
+  for (const i of side.heatable()) {
+    const c = h.hot.weapons[i]?.cycle ?? h.hot.repairers[i]?.cycle ?? h.hot.modules[i]?.cycle ?? (i === side.prop?.index ? h.hot.on?.cycle : undefined)
+    if (c && c > 0) cycles[i] = c
+  }
+  const times = burnoutTimes(h, only, cycles)
+  return h.modules.filter((m) => m.absorb).map((m) => ({ index: m.index, rack: m.rack, burnout: times[m.index] ?? null }))
+}
+
 /** The side's racks and modules for overheating, and what its overheatable modules do overheated. */
 function heatOf(side: Side, base: FitStats): Combatant['heat'] {
   const indexes = side.heatable()
@@ -449,7 +465,7 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
   const wantB = sc.propB ?? B.prop?.fitOn ?? false
   const heatA: HeatPolicy = sc.heatA ?? (A.fittedHot ? 'burn' : 'off')
   const heatB: HeatPolicy = sc.heatB ?? (B.fittedHot ? 'burn' : 'off')
-  const orders = (behavior: CombatScenario['behaviorA'], range: number | undefined, heading: number, speed: number, wantProp: boolean, useEwar: boolean, sig: number | undefined, heat: HeatPolicy): Orders => ({
+  const orders = (behavior: CombatScenario['behaviorA'], range: number | undefined, heading: number, speed: number, wantProp: boolean, useEwar: boolean, sig: number | undefined, heat: HeatPolicy, heatOnly?: number[]): Orders => ({
     behavior: behavior ?? 'free',
     range: range ?? sc.distance,
     heading,
@@ -457,13 +473,14 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
     wantProp,
     useEwar,
     sig,
-    heat
+    heat,
+    heatOnly
   })
   const timeline = runTimeline(
     combatant(A, wantA),
     combatant(B, wantB),
-    orders(sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA),
-    orders(sc.behaviorB, sc.rangeB, sc.headingB, sc.speedB, wantB, sc.ewarB !== false, sc.sigB, heatB),
+    orders(sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA, sc.heatOnlyA),
+    orders(sc.behaviorB, sc.rangeB, sc.headingB, sc.speedB, wantB, sc.ewarB !== false, sc.sigB, heatB, sc.heatOnlyB),
     sc.distance
   )
 
@@ -473,16 +490,16 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
     const tl = runTimeline(
       combatant(A, wantA),
       combatant(B, !!B.prop),
-      orders(sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA),
-      { behavior: 'approach', range: 1000, heading: sc.headingB, speed: 1e6, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB },
+      orders(sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA, sc.heatOnlyA),
+      { behavior: 'approach', range: 1000, heading: sc.headingB, speed: 1e6, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB },
       sc.distance
     )
     return tl.winner === timeline.winner ? undefined : { winner: tl.winner, end: tl.end }
   }
 
   return {
-    a: sideInfo(A, now.sa),
-    b: sideInfo(B, now.sb),
+    a: { ...sideInfo(A, now.sa), heatMods: heatPlan(A, sc.heatOnlyA) },
+    b: { ...sideInfo(B, now.sb), heatMods: heatPlan(B, sc.heatOnlyB) },
     ifCloses: closing(),
     ab: { ...direction(now.sa.stats, now.sb.stats, now.ab), ...timesOf(timeline, 'b') },
     ba: { ...direction(now.sb.stats, now.sa.stats, now.ba), ...timesOf(timeline, 'a') },
@@ -544,8 +561,8 @@ export async function advise(a: CombatPilot, b: CombatPilot, sc: CombatScenario)
   // Overheating stays as set for both: the search picks ammo, range and flying, not how hard to push the modules.
   const heatA: HeatPolicy = sc.heatA ?? (baseA.fittedHot ? 'burn' : 'off')
   const heatB: HeatPolicy = sc.heatB ?? (B.fittedHot ? 'burn' : 'off')
-  const mine = (c: Candidate): Orders => ({ behavior: c.behavior, range: c.range, heading: sc.headingA, speed: 1e6, wantProp: c.prop, useEwar: sc.ewarA !== false, sig: sc.sigA, heat: heatA })
-  const theirs: Orders = { behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? sc.distance, heading: sc.headingB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB }
+  const mine = (c: Candidate): Orders => ({ behavior: c.behavior, range: c.range, heading: sc.headingA, speed: 1e6, wantProp: c.prop, useEwar: sc.ewarA !== false, sig: sc.sigA, heat: heatA, heatOnly: sc.heatOnlyA })
+  const theirs: Orders = { behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? sc.distance, heading: sc.headingB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB }
   const fightAgainst = (c: Candidate, opp: Orders): Timeline => runTimeline(combatant(sideFor(c.ammo), c.prop), enemy, mine(c), opp, sc.distance)
 
   const wantA = sc.propA ?? baseA.prop?.fitOn ?? false
@@ -570,7 +587,7 @@ export async function advise(a: CombatPilot, b: CombatPilot, sc: CombatScenario)
   let kiteRange = 0
   for (const w of B.base.offense.weapons) if (w.kind === 'turret' || w.kind === 'missile' || w.kind === 'vorton') kiteRange = Math.max(kiteRange, w.optimal ?? 0)
   kiteRange = kiteRange || sc.distance
-  const flat = { speed: 1e6, heading: sc.headingB, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB }
+  const flat = { speed: 1e6, heading: sc.headingB, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB }
   const enemyFull = combatant(B, !!B.prop)
   const reaction = (o: Orders): Rated => rate(found.best.candidate, runTimeline(combatant(sideFor(found.best.candidate.ammo), found.best.candidate.prop), enemyFull, mine(found.best.candidate), o, sc.distance), hp)
   return {
@@ -611,9 +628,10 @@ export async function explore(a: CombatPilot, b: CombatPilot, sc: CombatScenario
     useEwar: sc.ewarA !== false,
     sig: sc.sigA,
     heat: heatA,
+    heatOnly: sc.heatOnlyA,
     ...o
   })
-  const theirs = (distance: number): Orders => ({ behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? distance, heading: sc.headingB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB })
+  const theirs = (distance: number): Orders => ({ behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? distance, heading: sc.headingB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB })
   const enemy = combatant(B, wantB)
   const you = combatant(A, wantA)
   const summaryOf = (tl: Timeline) => summarize({ a: { hp: hp.a }, b: { hp: hp.b }, timeline: tl })

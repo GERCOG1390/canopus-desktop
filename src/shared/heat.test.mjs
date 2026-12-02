@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { damageChance, HeatState, rackHeat, secondsToHeat } from './heat.ts'
+import { burnoutTimes, damageChance, HeatState, rackHeat, secondsToHeat } from './heat.ts'
 
 const close = (a, b, eps) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`)
 
@@ -30,9 +30,7 @@ test('the damage chance falls off with distance in the rack', () => {
   close(damageChance(0.6, 11, 14, 0.5, 2), 0.118, 0.001)
 })
 
-const rifter = (policy) =>
-  new HeatState(
-    {
+const rifterSpec = {
       generation: 1,
       racks: { hi: { dissipation: 0.01, attenuation: 0.5 }, med: { dissipation: 0.01, attenuation: 0.5 }, lo: { dissipation: 0.01, attenuation: 0.63 } },
       slots: 13,
@@ -43,9 +41,8 @@ const rifter = (policy) =>
         { index: 2, rack: 'med', pos: 2, hp: 40, absorb: 0.04, damage: 7.2 },
         { index: 3, rack: 'lo', pos: 0, hp: 40 }
       ]
-    },
-    policy
-  )
+    }
+const rifter = (policy, only) => new HeatState(rifterSpec, policy, only)
 
 test('overheating to the end burns modules out, and only the rack that heats', () => {
   const s = rifter('burn')
@@ -80,4 +77,34 @@ test('no heat: nothing overheats, nothing heats up', () => {
   s.step(10, () => true)
   assert.equal(s.cycled(0).length, 0)
   assert.equal(s.peak(), 0)
+})
+
+test('only the chosen modules overheat; the rest of the rack still takes their heat damage', () => {
+  const s = rifter('burn', [0])
+  assert.equal(s.hot(0), true)
+  assert.equal(s.hot(1), false)
+  assert.equal(s.hot(2), false)
+  s.step(60, () => true)
+  s.cycled(0)
+  assert.ok((s.damage.get(1) ?? 0) > 0, 'the neighbour is hit too')
+  // A module that isn't overheated deals nothing itself.
+  const before = s.damage.get(0) ?? 0
+  s.cycled(1)
+  assert.equal(s.damage.get(0) ?? 0, before)
+  // An empty choice: nothing overheats.
+  assert.equal(rifter('burn', []).hot(0), false)
+})
+
+test('burnoutTimes: how long modules last overheated without a break', () => {
+  const cycles = { 0: 5, 1: 5, 2: 10 }
+  const all = burnoutTimes(rifterSpec, undefined, cycles)
+  const webOnly = burnoutTimes(rifterSpec, [0], cycles)
+  // Something burns with the whole rack hot, and within the horizon.
+  assert.ok(Object.values(all).some((t) => t !== null))
+  // The web alone heats the rack slower and deals less: it lasts longer than with the rack all hot.
+  assert.ok(webOnly[0] === null || (all[0] !== null && webOnly[0] > all[0]), `${webOnly[0]} vs ${all[0]}`)
+  // The low rack is never touched.
+  assert.equal(all[3], null)
+  // Nothing chosen: nothing burns.
+  assert.deepEqual(Object.values(burnoutTimes(rifterSpec, [], cycles)), [null, null, null, null])
 })

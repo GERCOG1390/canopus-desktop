@@ -63,10 +63,13 @@ export class HeatState {
 
   readonly spec: HeatSpec
   readonly policy: HeatPolicy
+  /** The modules the pilot overheats, as in the game one by one or a rack at a time; all that can when not given */
+  readonly only?: ReadonlySet<number>
 
-  constructor(spec: HeatSpec, policy: HeatPolicy) {
+  constructor(spec: HeatSpec, policy: HeatPolicy, only?: number[]) {
     this.spec = spec
     this.policy = policy
+    if (only) this.only = new Set(only)
   }
 
   private module(index: number): HeatModule | undefined {
@@ -75,7 +78,7 @@ export class HeatState {
 
   /** Whether this module runs overheated now. */
   hot(index: number): boolean {
-    if (this.policy === 'off' || this.burnt.has(index)) return false
+    if (this.policy === 'off' || this.burnt.has(index) || (this.only && !this.only.has(index))) return false
     const m = this.module(index)
     return !!m?.absorb && !this.cooled.has(m.rack)
   }
@@ -115,4 +118,31 @@ export class HeatState {
   peak(): number {
     return Math.max(this.heat.hi, this.heat.med, this.heat.lo)
   }
+}
+
+/**
+ * How long each module lasts when the chosen ones run overheated without a break, each ending a cycle every
+ * `cycles[index]` seconds: seconds until it burns out, or null if it outlasts `horizon`. Its neighbours in the rack
+ * take damage too, so a module that isn't overheated can still burn. The same averages as the fight.
+ */
+export function burnoutTimes(spec: HeatSpec, only: number[] | undefined, cycles: Record<number, number>, horizon = 900, dt = 0.2): Record<number, number | null> {
+  const state = new HeatState(spec, 'burn', only)
+  const out: Record<number, number | null> = {}
+  for (const m of spec.modules) out[m.index] = null
+  const next = new Map<number, number>()
+  for (const m of spec.modules) if (state.hot(m.index) && (cycles[m.index] ?? 0) > 0) next.set(m.index, cycles[m.index])
+  for (let t = dt; t <= horizon + 1e-9 && next.size; t += dt) {
+    state.step(dt, () => true)
+    for (const [index, end] of [...next]) {
+      if (end > t + 1e-9) continue
+      if (!state.hot(index)) {
+        next.delete(index)
+        continue
+      }
+      for (const i of state.cycled(index)) out[i] = Math.round(t * 10) / 10
+      next.set(index, end + cycles[index])
+    }
+    for (const index of [...next.keys()]) if (state.burnt.has(index)) next.delete(index)
+  }
+  return out
 }
