@@ -1,7 +1,8 @@
 import { langFor } from '../shared/characterRules'
 import { DEFAULT_RADAR } from '../shared/radar'
 import { app, safeStorage } from 'electron'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { writeFileAtomic } from './atomicWrite'
 import { join } from 'node:path'
 import { DEFAULT_INTEL } from '../shared/intel'
 import { DEFAULT_NOTIFY } from '../shared/notify'
@@ -42,7 +43,7 @@ export function loadSettings(): Settings {
 }
 
 export function saveSettings(settings: Settings): void {
-  writeFileSync(settingsPath(), JSON.stringify(settings, null, 2), 'utf8')
+  writeFileAtomic(settingsPath(), JSON.stringify(settings, null, 2))
 }
 
 export interface StoredToken {
@@ -71,5 +72,6 @@ export function loadTokens(): StoredToken[] {
 export function saveTokens(tokens: StoredToken[]): void {
   const json = JSON.stringify(tokens)
   const data = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(json) : Buffer.from(json, 'utf8')
-  writeFileSync(tokensPath(), data)
+  // Readable by the owner only: without the system's encryption (some Linux setups) this is the tokens in clear.
+  writeFileAtomic(tokensPath(), data, 0o600)
 }

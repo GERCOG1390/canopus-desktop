@@ -23,6 +23,11 @@ let state: StreamState = emptyState()
 /** Every system the character was in, with when they got there: the delayed view picks from it. */
 let trail: { at: number; system: NonNullable<StreamState['system']> }[] = []
 let walletStart: number | null = null
+/**
+ * Bumped when the character or the session starts over. A poll that began before reads it again at the end and
+ * drops what it fetched: an answer for the previous character must not land in the new one's widgets.
+ */
+let generation = 0
 const seenKills = new Set<number>()
 
 function emptyState(): StreamState {
@@ -75,14 +80,18 @@ function shownSystem(): StreamState['system'] {
 async function pollFast(): Promise<void> {
   const id = characterId()
   if (!id) return
-  state.character = { id, name: await charName(id) }
+  const gen = generation
+  const name = await charName(id)
   const [loc, ship] = await Promise.all([
     esi<{ solar_system_id: number }>(`/characters/${id}/location/`, id).catch(() => null),
     esi<{ ship_type_id: number; ship_name: string }>(`/characters/${id}/ship/`, id).catch(() => null)
   ])
-  if (ship) state.ship = { typeId: ship.ship_type_id, typeName: await typeName(ship.ship_type_id), name: ship.ship_name }
-  if (loc) {
-    const sys = await systemInfo(loc.solar_system_id)
+  const shipNow = ship ? { typeId: ship.ship_type_id, typeName: await typeName(ship.ship_type_id), name: ship.ship_name } : null
+  const sys = loc ? await systemInfo(loc.solar_system_id) : null
+  if (gen !== generation || characterId() !== id) return
+  state.character = { id, name }
+  if (shipNow) state.ship = shipNow
+  if (sys) {
     if (trail[trail.length - 1]?.system.name !== sys.name) trail.push({ at: Date.now(), system: sys })
     // Keep a little more than the longest delay.
     trail = trail.filter((t, i) => i === trail.length - 1 || Date.now() - t.at < 70 * 60_000)
@@ -95,8 +104,11 @@ async function pollFast(): Promise<void> {
 async function pollSlow(): Promise<void> {
   const id = characterId()
   if (!id) return
+  const gen = generation
+  const stale = (): boolean => gen !== generation || characterId() !== id
   if (cfg().showWallet) {
     const wallet = await esi<number>(`/characters/${id}/wallet/`, id).catch(() => null)
+    if (stale()) return
     if (wallet !== null) {
       walletStart ??= wallet
       state.session.walletChange = wallet - walletStart
@@ -105,6 +117,7 @@ async function pollSlow(): Promise<void> {
   // zKillboard: the character's recent kills and losses, details from ESI.
   const recent = (await request(`https://zkillboard.com/api/characterID/${id}/`).catch(() => [])) as { killmail_id: number; zkb: { hash: string; totalValue: number } }[]
   const feed: StreamKill[] = []
+  const counted: { id: number; loss: boolean; isk: number }[] = []
   for (const k of recent.slice(0, 10)) {
     const km = await esi<{
       killmail_time: string
@@ -125,15 +138,18 @@ async function pollSlow(): Promise<void> {
       isk: k.zkb.totalValue
     })
     // Session totals: killmails since the session started, each counted once.
-    if (Date.parse(km.killmail_time) >= Date.parse(state.session.startedAt) && !seenKills.has(k.killmail_id)) {
-      seenKills.add(k.killmail_id)
-      if (loss) {
-        state.session.losses++
-        state.session.iskLost += k.zkb.totalValue
-      } else {
-        state.session.kills++
-        state.session.iskDestroyed += k.zkb.totalValue
-      }
+    if (Date.parse(km.killmail_time) >= Date.parse(state.session.startedAt) && !seenKills.has(k.killmail_id)) counted.push({ id: k.killmail_id, loss, isk: k.zkb.totalValue })
+  }
+  if (stale()) return
+  for (const c of counted) {
+    if (seenKills.has(c.id)) continue
+    seenKills.add(c.id)
+    if (c.loss) {
+      state.session.losses++
+      state.session.iskLost += c.isk
+    } else {
+      state.session.kills++
+      state.session.iskDestroyed += c.isk
     }
   }
   state.killfeed = feed.slice(0, 8)
@@ -141,6 +157,7 @@ async function pollSlow(): Promise<void> {
 
 /** Starts a new session: wallet change and kill counts from zero. */
 export function resetSession(): void {
+  generation++
   state.session = emptyState().session
   walletStart = null
   seenKills.clear()
@@ -207,6 +224,7 @@ export function apply(): void {
   const s = cfg()
   // Another character: start over.
   if (state.character && state.character.id !== characterId()) {
+    generation++
     state = emptyState()
     trail = []
     walletStart = null

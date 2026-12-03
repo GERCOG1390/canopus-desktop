@@ -36,3 +36,12 @@ export function compareVersions(a: string, b: string): number {
   }
   return 0
 }
+
+/**
+ * The SHA-256 GitHub publishes for a release file ("sha256:<hex>"), or null when there is none. An update is only
+ * installed by itself when there is one to check the download against.
+ */
+export function sha256Of(digest: string | null | undefined): string | null {
+  const m = /^sha256:([0-9a-f]{64})$/i.exec(digest ?? '')
+  return m ? m[1].toLowerCase() : null
+}

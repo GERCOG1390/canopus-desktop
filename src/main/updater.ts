@@ -10,7 +10,7 @@ import { mkdir, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { compareVersions, RELEASES_REPO, type UpdateKind, type UpdateStatus } from '../shared/update'
+import { compareVersions, RELEASES_REPO, sha256Of, type UpdateKind, type UpdateStatus } from '../shared/update'
 import { loadSettings } from './storage'
 
 const CHECK_EVERY = 6 * 3600_000
@@ -151,9 +151,11 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
   try {
     await mkdir(dir, { recursive: true })
     set({ state: 'downloading', progress: 0, message: undefined })
-    const expected = asset.digest?.startsWith('sha256:') ? asset.digest.slice(7).toLowerCase() : null
-    // A finished download from an earlier run is reused.
-    const reuse = existsSync(dest) && (await stat(dest)).size === asset.size && (!expected || (await sha256(dest)) === expected)
+    // Nothing to check the download against: no installing by itself, the release page is the way.
+    const expected = sha256Of(asset.digest)
+    if (!expected) throw new Error('у файла обновления нет контрольной суммы — скачайте версию со страницы релиза')
+    // A finished download from an earlier run is reused only if it checks out.
+    const reuse = existsSync(dest) && (await stat(dest)).size === asset.size && (await sha256(dest)) === expected
     if (!reuse) {
       const res = await fetch(asset.browser_download_url, { headers: { 'User-Agent': `Canopus/${status.current}` } })
       if (!res.ok || !res.body) throw new Error(`download: ${res.status}`)
@@ -170,7 +172,7 @@ export async function downloadUpdate(): Promise<UpdateStatus> {
       })
       await pipeline(body, createWriteStream(dest))
       if ((await stat(dest)).size !== asset.size) throw new Error('size mismatch')
-      if (expected && (await sha256(dest)) !== expected) {
+      if ((await sha256(dest)) !== expected) {
         await rm(dest, { force: true })
         throw new Error('sha256 mismatch')
       }

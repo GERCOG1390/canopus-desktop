@@ -7,6 +7,7 @@
 // When that hand-off doesn't work on a machine, the login can run in a Canopus window instead,
 // which catches the redirect itself. No local port is opened.
 
+import { keepRefreshed } from '../shared/tokenRefresh'
 import { app, BrowserWindow, shell } from 'electron'
 import appIconPath from '../../build/icon.png?asset'
 import { appendFileSync } from 'node:fs'
@@ -268,6 +269,7 @@ export function characters(): CharacterAuth[] {
 
 export function logout(characterId: number): void {
   tokens = tokens.filter((t) => t.characterId !== characterId)
+  refreshing.delete(characterId)
   saveTokens(tokens)
 }
 
@@ -278,8 +280,13 @@ export async function getAccessToken(characterId: number): Promise<string> {
 
   let pending = refreshing.get(characterId)
   if (!pending) {
-    pending = tokenRequest({ grant_type: 'refresh_token', refresh_token: token.refreshToken, client_id: clientId() })
-      .then((res) => storeToken(res).accessToken)
+    const used = token.refreshToken
+    pending = tokenRequest({ grant_type: 'refresh_token', refresh_token: used, client_id: clientId() })
+      .then((res) => {
+        // Logged out (or in again) while the refresh was on its way: saving it would bring the character back.
+        if (!keepRefreshed(tokens.find((t) => t.characterId === characterId), used)) throw new Error('Персонаж не авторизован')
+        return storeToken(res).accessToken
+      })
       .finally(() => refreshing.delete(characterId))
     refreshing.set(characterId, pending)
   }

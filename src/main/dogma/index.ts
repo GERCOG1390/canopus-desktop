@@ -1,7 +1,8 @@
 import { app } from 'electron'
 import { compareModules } from '../../shared/moduleCompare.ts'
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { writeFileAtomic } from '../atomicWrite'
 import { join } from 'node:path'
 import type { FitMetrics, FitSpec, FitStats, FitVariant, SavedFit, SkillSource } from '../../shared/fit'
 import { fittableFor, requiredSkills, sdeForDogma, variantsOf } from '../sde'
@@ -56,12 +57,12 @@ export function saveFit(fit: FitSpec & { id?: string }): SavedFit {
   const fits = listFits()
   const saved: SavedFit = { ...fit, id: fit.id ?? randomUUID(), updated: new Date().toISOString() }
   const next = fits.filter((f) => f.id !== saved.id).concat(saved)
-  writeFileSync(fitsPath(), JSON.stringify(next, null, 2), 'utf8')
+  writeFileAtomic(fitsPath(), JSON.stringify(next, null, 2))
   return saved
 }
 
 export function deleteFit(id: string): void {
-  writeFileSync(fitsPath(), JSON.stringify(listFits().filter((f) => f.id !== id), null, 2), 'utf8')
+  writeFileAtomic(fitsPath(), JSON.stringify(listFits().filter((f) => f.id !== id), null, 2))
 }
 
 /**

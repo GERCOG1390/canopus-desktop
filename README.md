@@ -75,6 +75,16 @@ Your characters, fits from the same dogma engine as the desktop app, the market,
 
 **[Get it on the App Store](https://apps.apple.com/us/app/canopus-for-eve-online/id6829985678)** · iOS / iPadOS 26.5 or later
 
+## New in 1.6.3
+
+Reliability fixes from a code audit:
+- Saving any setting (theme, language…) no longer restarts the game log readers and drops the combat log read so far.
+- Logging a character out while its login was being refreshed no longer brings it back.
+- Long ESI lists (assets, orders, contracts) are fetched a few pages at a time, give up on a request that hangs, and ask again when ESI answers 502/503/504 instead of failing the whole list.
+- The stream widgets no longer mix in the previous character's ship, location or kills after a switch.
+- Settings, saved fits and login tokens are written whole or not at all; the tokens file is readable by you only.
+- Updates install by themselves only when the download matches the checksum GitHub publishes for it.
+
 ## New in 1.6.2
 
 Requests from forum pilots, all in the combat simulator:

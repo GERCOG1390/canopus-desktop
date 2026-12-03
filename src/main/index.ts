@@ -1,3 +1,4 @@
+import { restartsChannels, restartsLogs } from '../shared/settingsChange'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -264,13 +265,12 @@ function registerIpc(): void {
       intel.applyClipboardSetting()
       intel.applyOverlay(loadRenderer, PRELOAD)
     }
-    if (patch.activeCharacterId !== undefined || patch.intel?.logDir !== prev.intel.logDir) {
+    // Only a real change of character or log folder restarts the log readers (and drops the combat log read so far).
+    if (restartsLogs(patch, prev)) {
       intel.restartLog()
       combatlog.restartCombatLog()
     }
-    if (patch.intel && (patch.intel.logDir !== prev.intel.logDir || patch.intel.channels.join('\n') !== prev.intel.channels.join('\n'))) {
-      intel.restartChannels()
-    }
+    if (restartsChannels(patch, prev)) intel.restartChannels()
     return next
   })
 
