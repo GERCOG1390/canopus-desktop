@@ -700,6 +700,10 @@ function RadarTab() {
           <input type="checkbox" checked={r.discord} disabled={!settings.intel.discord.webhook} onChange={(e) => set({ discord: e.target.checked })} />
           Отправлять в Discord (вебхук из настроек разведки)
         </label>
+        <label className="check">
+          <input type="checkbox" checked={!!settings.widgets.views.radar?.enabled} onChange={(e) => void window.api.widgets.set('radar', e.target.checked).then(() => updateSettings({}))} />
+          Мини-окно радара поверх игры
+        </label>
         {status && (
           <div className="muted small">
             {status.enabled

@@ -2046,6 +2046,7 @@ export const EXACT: Record<string, string> = {
   'Следить за маршрутом из раздела «Карта»': 'Watch the route from Map',
   'Звук при опасности': 'Sound on danger',
   'Отправлять в Discord (вебхук из настроек разведки)': 'Post to Discord (the intel webhook)',
+  'Мини-окно радара поверх игры': 'Radar mini-window over the game',
   'Радар выключен': 'Radar is off',
   'За последний час': 'Last hour',
   'Рядом и на маршруте пока тихо.': 'Quiet nearby and on the route so far.',
