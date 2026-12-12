@@ -61,6 +61,26 @@ export const getStatus = (): SdeStatus => status
 /** True once a database with the stargate graph (current format) is loaded. */
 export const isLoaded = (): boolean => db?.format === SDE_FORMAT
 
+/** Callers that asked while the database was still being read at start; answered once it is. */
+let waiting: (() => void)[] = []
+
+/**
+ * Waits up to `ms` for the database to be read. At start the game log already names the pilot's
+ * system while the SDE is still loading; without this the system kept no id or security colour.
+ */
+export function whenLoaded(ms = 10_000): Promise<void> {
+  if (db) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer)
+      waiting = waiting.filter((w) => w !== done)
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    waiting.push(done)
+  })
+}
+
 function need(): SdeDb {
   if (!db) throw new Error('База SDE ещё не загружена')
   return db
@@ -92,6 +112,7 @@ let typesByGroup: Map<number, number[]> | null = null
 async function load(build: number): Promise<void> {
   const next: SdeDb = JSON.parse(await readFile(join(sdeDir(), `sde-${build}.json`), 'utf8'))
   db = next
+  for (const w of [...waiting]) w()
   descriptions = null
   requiredForIndex = usedInIndex = variationIndex = typesByGroup = null
   fittables = null

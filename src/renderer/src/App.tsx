@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AppProvider, useApp, type PageId } from './AppContext'
 import { CharacterProvider } from './CharacterContext'
 import { CommandPalette, type NavPage } from './components/CommandPalette'
@@ -14,21 +14,42 @@ import { imageUrl } from './lib/esi'
 import { fmtNum } from './lib/format'
 import { FittingProvider } from './lib/fitting'
 import { useUpdate } from './lib/update'
+import { Loading } from './components/ui'
 import CharacterPage from './pages/character'
-import FittingPage from './pages/FittingPage'
 import { translate } from './i18n'
 import { SupportDialog } from './components/Support'
-import IntelPage from './pages/IntelPage'
 import { IntelProvider, useIntel } from './IntelContext'
-import IndustryPage from './pages/IndustryPage'
-import MapPage from './pages/MapPage'
-import MarketPage from './pages/MarketPage'
-import PvpPage from './pages/PvpPage'
-import ActivitiesPage from './pages/ActivitiesPage'
-import MailPage from './pages/MailPage'
-import FleetPage from './pages/FleetPage'
-import SettingsPage from './pages/SettingsPage'
-import StreamPage from './pages/StreamPage'
+
+// Pages other than the character (the first screen) load when first opened, and in the background a
+// moment after start, so the window appears sooner and a click later doesn't wait.
+const LOADERS = {
+  FittingPage: () => import('./pages/FittingPage'),
+  IntelPage: () => import('./pages/IntelPage'),
+  IndustryPage: () => import('./pages/IndustryPage'),
+  MapPage: () => import('./pages/MapPage'),
+  MarketPage: () => import('./pages/MarketPage'),
+  PvpPage: () => import('./pages/PvpPage'),
+  ActivitiesPage: () => import('./pages/ActivitiesPage'),
+  MailPage: () => import('./pages/MailPage'),
+  FleetPage: () => import('./pages/FleetPage'),
+  SettingsPage: () => import('./pages/SettingsPage'),
+  StreamPage: () => import('./pages/StreamPage'),
+}
+const FittingPage = lazy(LOADERS.FittingPage)
+const IntelPage = lazy(LOADERS.IntelPage)
+const IndustryPage = lazy(LOADERS.IndustryPage)
+const MapPage = lazy(LOADERS.MapPage)
+const MarketPage = lazy(LOADERS.MarketPage)
+const PvpPage = lazy(LOADERS.PvpPage)
+const ActivitiesPage = lazy(LOADERS.ActivitiesPage)
+const MailPage = lazy(LOADERS.MailPage)
+const FleetPage = lazy(LOADERS.FleetPage)
+const SettingsPage = lazy(LOADERS.SettingsPage)
+const StreamPage = lazy(LOADERS.StreamPage)
+const preloadPages = (): void => {
+  const idle = (cb: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500))
+  setTimeout(() => idle(() => Object.values(LOADERS).forEach((load) => void load())), 1500)
+}
 
 const PAGES: (NavPage & { render: () => ReactNode })[] = [
   { id: 'character', label: 'Персонаж', group: 'Пилот', icon: 'character', game: 'charactersheet', hint: 'Навыки и план, импланты и клоны, корабль и фиты, ассеты, чертежи, кошелёк, контракты, контакты, репутация, календарь', render: () => <CharacterPage /> },
@@ -312,7 +333,9 @@ function Shell() {
           <SdeBanner />
           <UpdateBanner />
           {/* A new boundary per section: switching sections clears a previous error. */}
-          <ErrorBoundary key={page}>{current.render()}</ErrorBoundary>
+          <ErrorBoundary key={page}>
+            <Suspense fallback={<Loading />}>{current.render()}</Suspense>
+          </ErrorBoundary>
         </main>
       </div>
       {assistant && <AssistantPanel onClose={() => setAssistant(false)} />}
@@ -327,6 +350,7 @@ function Shell() {
 }
 
 export default function App() {
+  useEffect(preloadPages, [])
   return (
     <AppProvider>
       <CharacterProvider>

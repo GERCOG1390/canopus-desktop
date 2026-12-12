@@ -312,7 +312,7 @@ function registerIpc(): void {
   ipcMain.handle('sde:update', () => sde.initSde())
   ipcMain.handle('sde:basics', (_e, ids: number[]) => sde.basics(ids))
   ipcMain.handle('sde:search', (_e, q: string, opts) => sde.search(q, opts))
-  ipcMain.handle('sde:searchSystems', (_e, q: string, limit?: number) => sde.searchSystems(q, limit))
+  ipcMain.handle('sde:searchSystems', async (_e, q: string, limit?: number) => (await sde.whenLoaded(), sde.searchSystems(q, limit)))
   ipcMain.handle('sde:system', (_e, id: number) => sde.system(id))
   ipcMain.handle('sde:wormholeTypes', () => sde.wormholeTypes())
   ipcMain.handle('sde:piSchematics', () => sde.piSchematics())

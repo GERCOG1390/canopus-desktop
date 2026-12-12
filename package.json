@@ -28,6 +28,13 @@
       "out/**/*"
     ],
     "npmRebuild": false,
+    "compression": "maximum",
+    "electronLanguages": [
+      "en",
+      "en-US",
+      "en-GB",
+      "ru"
+    ],
     "win": {
       "target": [
         {
@@ -120,16 +127,13 @@
     ]
   },
   "dependencies": {
-    "@fontsource/exo-2": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/ibm-plex-sans": "^5.3.0",
     "koffi": "^3.3.3",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
-    "three": "^0.186.1",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@fontsource/exo-2": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -139,6 +143,9 @@
     "electron": "^44.4.5",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "three": "^0.186.1",
     "typescript": "^7.0.2",
     "vite": "^7.3.6"
   },
