@@ -133,7 +133,8 @@ export async function runSmoke(dir: string, hooks: { main: () => BrowserWindow |
       // Pin the fight as the baseline, change the setup: the top bar shows what changed.
       await combat.webContents.executeJavaScript(`document.querySelector('.combat-pin')?.click()`)
       await wait(300)
-      await combat.webContents.executeJavaScript(`[...document.querySelectorAll('.combat-presets button')].at(-1)?.click()`)
+      // The opponent orbiting a stationary you: a mirror fight's default mutual orbit flies parallel, as still as both stopped.
+      await combat.webContents.executeJavaScript(`[...document.querySelectorAll('.combat-presets button')].at(0)?.click()`)
       await wait(1500)
       const changed = await verdict()
       const chips = (await combat.webContents.executeJavaScript(`document.querySelectorAll('.combat-change').length`)) as number
