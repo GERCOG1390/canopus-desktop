@@ -31,7 +31,7 @@ export const EXACT: Record<string, string> = {
   'Бой завершён': 'Fight ended',
   'Поперечная скорость': 'Transversal speed',
   'поперечная': 'transversal',
-  'ECM: исход зависит от удачи, шанс джама до': 'ECM: the outcome depends on luck, jam chance up to',
+  'ECM: дело удачи, джам до': 'ECM: down to luck, jams up to',
   '% за цикл': '% per cycle',
   'В игре каждый цикл ECM — бросок кубика. Повтор показывает средний случай: ожидаемое число джамов, округлённое. Один удачный или неудачный джам может перевернуть бой.': 'In the game every ECM cycle is a dice roll. The replay shows the average case: the expected number of jams, rounded. One lucky or unlucky jam can turn the fight.',
   'Направление орбиты': 'Orbit direction',

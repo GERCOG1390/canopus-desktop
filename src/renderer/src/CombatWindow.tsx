@@ -1808,7 +1808,7 @@ function CombatTop({
         <div className={`combat-top-verdict ${v.cls}`}>{v.text}</div>
         {luck(tl) && (
           <span className="combat-luck" title="В игре каждый цикл ECM — бросок кубика. Повтор показывает средний случай: ожидаемое число джамов, округлённое. Один удачный или неудачный джам может перевернуть бой.">
-            ECM: исход зависит от удачи, шанс джама до {Math.round(luck(tl) * 100)}% за цикл
+            ECM: дело удачи, джам до {Math.round(luck(tl) * 100)}% за цикл
           </span>
         )}
         {baseline && (
@@ -1906,14 +1906,14 @@ function OrdersBox({ behavior, range, distance, onChange, orbitDir, onOrbitDir, 
         </label>
       )}
       {behavior === 'orbit' && (
-        <label>
+        <label className="orders-wide">
           <select aria-label="Направление орбиты" value={orbitDir} onChange={(e) => onOrbitDir(Number(e.target.value) === -1 ? -1 : 1)}>
             <option value={1}>Против часовой</option>
             <option value={-1}>По часовой</option>
           </select>
         </label>
       )}
-      {parallel && <p className="muted small">Орбиты в разные стороны: корабли летят рядом, поперечная скорость между ними почти нулевая.</p>}
+      {parallel && <p className="muted small orders-wide">Орбиты в разные стороны: корабли летят рядом, поперечная скорость между ними почти нулевая.</p>}
     </div>
   )
 }

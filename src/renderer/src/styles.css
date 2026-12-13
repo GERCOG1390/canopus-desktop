@@ -6013,6 +6013,10 @@ label.file-button:hover {
 .combat-top-verdict.bad {
   color: var(--bad);
 }
+.calc-form .orders-wide {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 .combat-luck {
   color: var(--warn);
   border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
