@@ -1728,6 +1728,9 @@ function SideBlock({ title, children }: { title: string; children: React.ReactNo
   )
 }
 
+/** The highest jam chance per cycle either side faced; 0 without ECM in the fight. */
+const luck = (tl: Timeline): number => Math.max(tl.a.ecmChance ?? 0, tl.b.ecmChance ?? 0)
+
 function verdictOf(r: CombatResult): { text: string; cls: string } {
   const tl = r.timeline
   const share = (side: CombatSideInfo, left: Timeline['a']['left']): number => {
@@ -1803,6 +1806,11 @@ function CombatTop({
     <div className="combat-top">
       <div className="combat-top-row">
         <div className={`combat-top-verdict ${v.cls}`}>{v.text}</div>
+        {luck(tl) && (
+          <span className="combat-luck" title="В игре каждый цикл ECM — бросок кубика. Повтор показывает средний случай: ожидаемое число джамов, округлённое. Один удачный или неудачный джам может перевернуть бой.">
+            ECM: исход зависит от удачи, шанс джама до {Math.round(luck(tl) * 100)}% за цикл
+          </span>
+        )}
         {baseline && (
           <div className="combat-changes">
             {changes.length ? (

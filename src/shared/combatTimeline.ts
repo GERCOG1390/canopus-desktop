@@ -365,6 +365,8 @@ export interface SidePoint {
 }
 
 export interface SideOutcome {
+  /** The highest chance per cycle that ECM jams this side, when anyone tried: the replay rounds the jams, the game rolls them */
+  ecmChance?: number
   /** When each layer fell, s */
   shieldDown: number | null
   armorDown: number | null
@@ -854,6 +856,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       if (jammers.length && (them.c.sensorStrength ?? 0) > 0) {
         // Deterministic expected count, rounded to the nearest jam over successive attempts.
         const chance = ecmJamChance(jammers, them.c.ecmResist ?? 1, them.c.sensorStrength!)
+        if (chance > 0) them.outcome.ecmChance = Math.max(them.outcome.ecmChance ?? 0, chance)
         them.jamCredit += chance
         if (them.jamCredit >= 1) {
           them.jamCredit -= 1

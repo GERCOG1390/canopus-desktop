@@ -6013,6 +6013,14 @@ label.file-button:hover {
 .combat-top-verdict.bad {
   color: var(--bad);
 }
+.combat-luck {
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: var(--fs-sm, 12px);
+  cursor: help;
+}
 .combat-changes {
   display: flex;
   flex-wrap: wrap;

@@ -1193,6 +1193,10 @@ test('EC drones combine probabilities, break lock, allow reacquisition and leave
   assert.ok(!r.trace.impacts.some(h => h.t > 1.6 && h.t < 6.6 && h.beam))
   assert.deepEqual(record(pilot, other).events, r.events)
   assert.equal(record(pilot, { ...other, ecmResist: 0 }).events.some(e => e.kind === 'jammed'), false)
+  // The fight says how much luck is in it: the chance per cycle on the jammed side, none on the other or without ECM.
+  close(r.b.ecmChance, 0.51)
+  assert.equal(r.a.ecmChance, undefined)
+  assert.equal(record(pilot, { ...other, ecmResist: 0 }).b.ecmChance, undefined)
 })
 
 test('destroyed EWAR drones stop projecting, and drone control range gates launch', () => {
