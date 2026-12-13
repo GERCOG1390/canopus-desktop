@@ -114,7 +114,7 @@ function newestSde() {
     join(homedir(), 'Library/Application Support'),
     process.env.APPDATA ?? join(homedir(), 'AppData/Roaming'),
     process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config')
-  ].flatMap(root => ['Canopus Future', 'canopus-future'].map(name => join(root, name, 'sde')))
+  ].flatMap(root => ['Canopus', 'canopus'].map(name => join(root, name, 'sde')))
   for (const dir of dirs) {
     if (!existsSync(dir)) continue
     const builds = readdirSync(dir)
@@ -124,6 +124,6 @@ function newestSde() {
       .sort((a, b) => b - a)
     if (builds.length) return { dir, build: builds[0] }
   }
-  console.log('No SDE found: open Canopus Future once so it builds one.')
+  console.log('No SDE found: open Canopus once so it builds one.')
   process.exit(1)
 }

@@ -2,7 +2,7 @@
 
 Run `npm run golden` with Node 24 and the condensed Canopus SDE. Set
 `CANOPUS_SDE` to the absolute path to `sde-<build>.json` or let the check read
-the Canopus Future profile. The check reads no character data.
+the Canopus profile. The check reads no character data.
 
 The 34 fits in `fits.eft` include synthetic stress cases and empty hulls.
 All V must pass ship and module constraints before recording any baseline.
