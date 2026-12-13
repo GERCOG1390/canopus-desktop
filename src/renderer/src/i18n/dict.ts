@@ -2,6 +2,20 @@
 // Wording follows the English EVE client where the game has a term for it.
 
 export const EXACT: Record<string, string> = {
+  'Расстановка': 'Setup',
+  'Следы': 'Trails',
+  'Слежение': 'Follow',
+  'Держать оба корабля в кадре': 'Keep both ships in view',
+  'Время боя': 'Fight time',
+  'Предыдущее событие': 'Previous event',
+  'Следующее событие': 'Next event',
+  'Скорость воспроизведения': 'Playback speed',
+  'Просмотр': 'Preview',
+  'Журнал': 'Log',
+  'Сначала': 'Replay from start',
+  'Повтор': 'Replay',
+  'Бой завершён': 'Fight ended',
+  'Поперечная скорость': 'Transversal speed',
   'Резисты и HP': 'Resists and HP',
   'Сейчас ни одна кампания не идёт: ниже завершившиеся.': 'No campaign is running now: finished ones below.',
   'Проиграть бой': 'Replay the fight',

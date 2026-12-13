@@ -2670,25 +2670,6 @@ html.overlay-mode body {
   height: 100%;
   max-height: none;
 }
-.combat-arena.full .combat-module-strip {
-  position: absolute;
-  left: 24px;
-  bottom: 78px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--panel) 80%, transparent);
-  backdrop-filter: blur(6px);
-}
-.combat-arena-player {
-  position: absolute;
-  left: 24px;
-  right: 24px;
-  bottom: 18px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--panel) 80%, transparent);
-  backdrop-filter: blur(6px);
-}
 .combat-overlay {
   position: absolute;
   top: 24px;
@@ -4992,11 +4973,6 @@ svg.glyph {
     background-position: -200% 0;
   }
 }
-@keyframes beam-flow {
-  to {
-    stroke-dashoffset: -28;
-  }
-}
 .page > * {
   animation: rise-in 0.22s var(--ease) backwards;
 }
@@ -5198,28 +5174,6 @@ tr:hover button.row-action:disabled {
 .combat-orders .calc-form {
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
 }
-.combat-player {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-.combat-player input[type='range'] {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--accent);
-}
-.combat-player .time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  white-space: nowrap;
-}
-.combat-player .speed.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent-text);
-}
 .combat-map .trail {
   fill: none;
   stroke-width: 1.5;
@@ -5229,18 +5183,6 @@ tr:hover button.row-action:disabled {
   stroke: var(--accent);
 }
 .combat-map .trail-b {
-  stroke: var(--side-b);
-}
-.combat-map .beam {
-  stroke-width: 2;
-  stroke-dasharray: 10 18;
-  stroke-linecap: round;
-  animation: beam-flow 0.5s linear infinite;
-}
-.combat-map .beam-a {
-  stroke: var(--accent);
-}
-.combat-map .beam-b {
   stroke: var(--side-b);
 }
 .combat-map .hp {
@@ -5266,29 +5208,12 @@ tr:hover button.row-action:disabled {
 .combat-map .blast {
   fill: var(--warn);
 }
-.combat-map .ev-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  paint-order: stroke;
-  stroke: var(--bg);
-  stroke-width: 3px;
-}
-.combat-map .ev-a {
-  fill: var(--accent-text);
-}
-.combat-map .ev-b {
-  fill: var(--side-b);
-}
 .combat-map .los-label,
 .combat-map .vec-label,
 .combat-map .ring text {
   paint-order: stroke;
   stroke: var(--bg);
   stroke-width: 3px;
-}
-.combat-map .rp-legend {
-  font-size: var(--fs-xs);
-  fill: var(--muted);
 }
 .combat-chart svg circle.ev-dot-a {
   fill: var(--accent);
@@ -5330,8 +5255,142 @@ tr:hover button.row-action:disabled {
 .combat-map .map-bg {
   fill: transparent;
 }
-.combat-player {
-  margin: 0 0 8px;
+/* Replay clock, telemetry and world-space effects */
+.combat-arena {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.combat-arena .combat-map-wrap {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.combat-arena .combat-map {
+  background:
+    radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 6%, transparent), transparent 78%),
+    radial-gradient(circle at center, color-mix(in srgb, var(--muted) 16%, transparent) 0.75px, transparent 1px) center / 23px 23px;
+}
+.combat-zoom {
+  right: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.combat-zoom button { pointer-events: auto; }
+.combat-arena button[aria-pressed=true] {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+  border-color: var(--accent-line);
+}
+.combat-map :is(.trail, .drone, .hp, .los, text, .blast, .vec, .speed-ring) { pointer-events: none; }
+.combat-map .ship-a .ship-silhouette { fill: var(--accent); }
+.combat-map .ship-b .ship-silhouette { fill: var(--side-b); }
+.replay-a { --pilot: var(--accent); }
+.replay-b { --pilot: var(--side-b); }
+.flight path { fill: var(--pilot); }
+.flight circle { fill: var(--text); stroke: var(--pilot); stroke-width: 1.5; }
+.flight text, .replay-hit text {
+  fill: var(--pilot);
+  stroke: var(--bg);
+  stroke-width: 4;
+  paint-order: stroke;
+  font-weight: 700;
+  font-size: 13px;
+}
+.replay-hit text { fill: var(--text); font-size: 15px; }
+.replay-hit line, .replay-hit circle { stroke: var(--pilot); stroke-width: 2; fill: none; }
+.combat-module:has(img[hidden])::before {
+  content: attr(data-fallback);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: var(--panel-2);
+  font: 11px var(--font-ui);
+  border-radius: 4px;
+}
+.replay-hud {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.replay-pilot, .replay-gap {
+  background: var(--panel);
+  padding: 8px 10px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.replay-pilot { border-top: 2px solid var(--pilot); }
+.replay-id, .replay-values, .replay-meter > div, .replay-actions, .replay-status, .replay-event {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.replay-id, .replay-meter > div { justify-content: space-between; }
+.replay-id b, .replay-event span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replay-id b { font-size: 15px; color: var(--pilot); }
+.replay-id span { color: var(--muted); }
+.replay-values { gap: 8px; min-height: 17px; margin: 4px 0 7px; color: var(--muted); flex-wrap: wrap; }
+.replay-values b, .replay-meter b { color: var(--text); font-weight: 600; }
+.replay-values strong { color: var(--bad); }
+.replay-heat { display: inline-flex; align-items: center; color: var(--warn); margin-left: auto; }
+.replay-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+.replay-meter { color: var(--text-2); font-size: 11px; }
+.replay-meter i { display: block; height: 4px; border-radius: 2px; }
+.replay-meter > i { background: var(--line-strong); margin-top: 3px; }
+.replay-meter i i { background: var(--meter); }
+.meter-s { --meter: var(--dmg-em); }
+.meter-a { --meter: var(--warn); }
+.meter-h { --meter: var(--bad-fill); }
+.meter-c { --meter: var(--text-2); }
+.replay-gap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  min-width: 90px;
+}
+.replay-gap b { font-size: 17px; color: var(--text); }
+.replay-controls { background: var(--panel); padding: 8px 10px; border-radius: 6px; margin-top: 8px; }
+.replay-actions { flex-wrap: wrap; }
+.replay-actions .replay-toggle { display: inline-flex; align-items: center; gap: 5px; }
+.replay-actions button, .replay-actions select { min-height: 28px; }
+.replay-actions select { width: auto; font-size: 12px; padding: 3px 6px; margin-left: auto; }
+.replay-actions .replay-toggle { padding: 5px 10px; font-size: 12px; }
+.replay-actions .replay-back svg { transform: rotate(180deg); }
+.replay-clock, .replay-event time { font: 12px var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.replay-clock span, .replay-event time { color: var(--muted); }
+.replay-controls input[type=range] {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+  height: 16px;
+  margin: 6px 0 0;
+  cursor: pointer;
+}
+.replay-status { margin-top: 3px; min-height: 23px; font-size: 12px; }
+.replay-mode { color: var(--muted); white-space: nowrap; margin-right: auto; }
+.replay-event { min-width: 0; background: transparent; border: 0; padding: 3px; font-size: 12px; color: var(--text-2); }
+.replay-event:hover { background: var(--hover); }
+.replay-event strong { color: var(--warn); }
+.combat-arena.full .combat-module-strip { flex-direction: row; justify-content: space-between; flex-wrap: wrap; }
+.combat-arena.full .combat-overlay { top: 50%; transform: translateY(-50%); max-height: 48vh; overflow: auto; }
+.combat-arena.full .replay-controls { padding: 10px 16px; }
+@container (max-width: 610px) {
+  .replay-hud { gap: 5px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .replay-gap { grid-column: 1 / -1; grid-row: 2; flex-direction: row; padding: 2px; gap: 12px; }
+  .replay-gap b { font-size: 13px; }
+  .replay-meters { grid-template-columns: 1fr; }
+  .replay-values { gap: 4px; font-size: 11px; }
+  .replay-actions { gap: 3px; }
+  .replay-clock span { display: none; }
+  .replay-toggle span { display: none; }
+  .replay-mode { display: none; }
+  .replay-event { width: 100%; }
 }
 
 /* ---------- missile lab (test) ---------- */
@@ -6685,18 +6744,6 @@ label.file-button:hover {
   margin-top: 6px;
 }
 
-/* Live reading at the end of each side's module row: the damage landing now and the speed. */
-.combat-live {
-  margin-left: auto;
-  padding-left: 12px;
-  font-size: 12px;
-  color: var(--text-2);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.combat-live b {
-  color: var(--text);
-}
 .combat-hover-read {
   font-variant-numeric: tabular-nums;
 }

@@ -1005,3 +1005,42 @@ test('simultaneous Nosferatu modules cannot transfer the same GJ twice', () => {
   close(p.a.c, 0.3)
   close(p.b.c, 0)
 })
+
+test('recorded volleys share a path, stop on impact and do not drain HP early', () => {
+  const weapons = [0, 1].map(moduleIndex => gun({ ...traveling, moduleIndex, cycle: 10 }))
+  const args = [ship({ weapons }), ship({ hull: layer(35) }), orders(), orders(), 1400]
+  const plain = runTimeline(...args)
+  const recorded = runTimeline(...args, true)
+  assert.equal(plain.trace, undefined)
+  for (const key of ['a', 'b', 'events', 'end', 'winner']) assert.deepEqual(recorded[key], plain[key])
+  const { volleys, impacts, dt } = recorded.trace
+  assert.equal(volleys.length, 2)
+  assert.equal(volleys[0].count, 2)
+  close(volleys[0].xy.at(-2), 1400)
+  close(impacts[0].t, 1.4)
+  close(impacts[0].damage, 20)
+  assert.equal(impacts[0].beam, false)
+  close(frameAt(recorded.series, 1.39).b.h, 1)
+  close(frameAt(recorded.series, 1.4).b.h, 15 / 35)
+  close(recentDps(recorded.series, 1.4, 'a'), 20 / 1.4)
+  close((volleys[0].xy.length / 2 - 1) * dt, impacts[0].t)
+})
+
+test('replay uses exact module states at fractional reload events and normal samples', () => {
+  const w = gun({ shots: 1, cycle: 1.4, reloadSec: 2 })
+  const r = runTimeline(ship({ weapons: [w] }), ship({ hull: layer(25) }), orders(), orders(), 1000, true)
+  assert.deepEqual(frameAt(r.series, 1.39).a.on, [0])
+  assert.deepEqual(frameAt(r.series, 1.4).a.on, [])
+  assert.deepEqual(frameAt(r.series, 2).a.on, [])
+  assert.deepEqual(frameAt(r.series, 3.4).a.on, [0])
+  assert.equal(r.trace.impacts[0].beam, true)
+  assert.ok(r.series.every((p, i) => !i || p.t > r.series[i - 1].t))
+})
+
+test('recorded drone damage never creates a beam from the owner', () => {
+  const drone = gun({ kind: 'drone', speed: 2000 })
+  const r = runTimeline(ship({ weapons: [drone] }), ship(), orders(), orders(), 1000, true)
+  assert.ok(r.trace.impacts.length > 0)
+  assert.ok(r.trace.impacts.every(h => !h.beam))
+  assert.equal(r.trace.volleys.length, 0)
+})

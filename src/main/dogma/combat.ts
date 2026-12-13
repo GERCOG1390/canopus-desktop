@@ -486,7 +486,8 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
     combatant(B, wantB),
     orders(sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA, sc.heatOnlyA),
     orders(sc.behaviorB, sc.rangeB, sc.headingB, sc.speedB, wantB, sc.ewarB !== false, sc.sigB, heatB, sc.heatOnlyB),
-    sc.distance
+    sc.distance,
+    true
   )
 
   // A win that leans on the opponent idling out of its own reach: what if it simply came closer?

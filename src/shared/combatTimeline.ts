@@ -9,6 +9,7 @@
 // module (a damage control, a heat sink) took with it.
 
 import type { LayerStats, TacticalModule, WeaponStats } from './fit'
+import type { ReplayTrace, Volley } from './combatReplay'
 import { neutBite } from './projectedRules.ts'
 import { HeatState, type HeatPolicy, type HeatSpec } from './heat.ts'
 
@@ -321,7 +322,7 @@ export interface TimelinePoint {
   transversal: number
   /** Where the ships are, for the replay; only the gap between them means anything */
   pos: { ax: number; ay: number; bx: number; by: number }
-  /** Per side: shield, armor, hull and capacitor as a share 0–1, speed, and damage dealt in that second after resists */
+  /** Per side: shield, armor, hull and capacitor as a share 0–1, speed, and damage dealt since the last sample after resists */
   a: SidePoint
   b: SidePoint
 }
@@ -334,6 +335,8 @@ export interface SidePoint {
   c: number
   v: number
   dealt: number
+  /** Interpolate regeneration up to this level, then apply the hit at its recorded tick. */
+  beforeHit?: { s: number; a: number; h: number }
   heat?: number
   /** Module indexes at work: weapons firing, propulsion running, modules paid for, repairers cycling */
   on?: number[]
@@ -372,6 +375,7 @@ export interface Timeline {
   b: SideOutcome
   events: TimelineEvent[]
   series: TimelinePoint[]
+  trace?: ReplayTrace
 }
 
 /** A fight that hasn't ended by then is called off. */
@@ -482,7 +486,7 @@ interface State {
   /** A cycle ends before a reload starts. The next activation may be much later. */
   running: Map<number, { end: number; reload?: Reload }>
   /** Launch stats are fixed. Application uses the target at impact. */
-  inFlight: { pos: Vec; w: WeaponStats; boost: number; remaining: number }[]
+  inFlight: { pos: Vec; w: WeaponStats; boost: number; remaining: number; track?: Volley }[]
 }
 
 const empty = (): SideOutcome => ({ shieldDown: null, armorDown: null, dead: null, dealt: 0, left: { s: 1, a: 1, h: 1, c: 1 }, idle: 0, averageDps: 0 })
@@ -643,7 +647,9 @@ export function applyDamage(s: { shield: number; armor: number; hull: number }, 
 /** Most of a fight is decided by the opponent's guns not reaching: worth asking what if it simply came closer. */
 export const dependsOnStayingAway = (tl: Pick<Timeline, 'winner'> & { b: Pick<SideOutcome, 'idle'> }): boolean => (tl.winner === 'a' || tl.winner === null) && tl.b.idle >= 0.3
 
-export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: Orders, distance: number): Timeline {
+export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: Orders, distance: number, recordReplay = false): Timeline {
+  // Only the visible fight needs paths. Batch comparisons and advice omit the recording.
+  const trace: ReplayTrace | undefined = recordReplay ? { dt: DT, volleys: [], impacts: [] } : undefined
   const A = start('a', a, orderA, { x: 0, y: 0 })
   const B = start('b', b, orderB, { x: Math.max(distance, 1), y: 0 })
   const events: TimelineEvent[] = []
@@ -692,6 +698,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
 
   for (let step = 0; step <= steps; step++) {
     const t = step * DT
+    const beforeEvents = events.length
     const pairs: [State, State][] = [[A, B], [B, A]]
     // Advance the interval just finished. At t=0 no time has elapsed.
     if (step > 0) {
@@ -761,6 +768,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       target.o.sig ?? (target.motion ?? target.c.off).signature * stackedMultiplier(effects[source.key], 'paint', d)
 
     // ----- Fire. Both ships shoot in the same instant; the damage lands together afterwards.
+    const beams = { a: false, b: false }
     const hits = new Map<State, number[]>([
       [A, [0, 0, 0, 0]],
       [B, [0, 0, 0, 0]]
@@ -785,7 +793,9 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
             y: them.previous.y + (them.pos.y - them.previous.y) * travel / stepRange
           }
           m.remaining -= travel
-          if (pursue(m.pos, target, travel) > 0) return m.remaining > 1e-8
+          const left = pursue(m.pos, target, travel)
+          m.track?.xy.push(m.pos.x, m.pos.y)
+          if (left > 0) return m.remaining > 1e-8
           const impact = application(m.w, { ...geo, distance: 0, receding: 0 }).factor
           m.w.damage.forEach((v, i) => (h[i] += v * m.boost * impact))
           return false
@@ -812,6 +822,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       // The other ship's tracking and guidance disruptors on my weapons.
       const disruptors = effects[them.key]
       const inControl = me.c.droneControlRange === undefined || d <= me.c.droneControlRange
+      let launches: Map<string, Volley> | undefined
       let anyInReach = false
       const paper = me.weapons.reduce((sum, ws) => sum + ws.w.dps, 0)
       for (const ws of me.weapons) {
@@ -853,8 +864,25 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           continue
         }
         const boost = 1 + ws.spool
-        if (w.kind === 'missile' && w.missileVelocity) me.inFlight.push({ pos: { ...me.pos }, w, boost, remaining: w.optimal ?? Infinity })
-        else w.damage.forEach((v, i) => ((hits.get(them) as number[])[i] += v * boost * factor))
+        if (w.kind === 'missile' && w.missileVelocity) {
+          let track: Volley | undefined
+          if (trace) {
+            launches ??= new Map()
+            const key = w.missileVelocity + '/' + w.optimal
+            const group = launches.get(key)
+            if (group) group.count += w.count ?? 1
+            else {
+              // Only the first missile writes the shared path.
+              track = { side: me.key, start: t, xy: [me.pos.x, me.pos.y], count: w.count ?? 1 }
+              launches.set(key, track)
+              trace.volleys.push(track)
+            }
+          }
+          me.inFlight.push({ pos: { ...me.pos }, w, boost, remaining: w.optimal ?? Infinity, track })
+        } else {
+          if (w.kind === 'turret' || w.kind === 'vorton') beams[me.key] = true
+          w.damage.forEach((v, i) => ((hits.get(them) as number[])[i] += v * boost * factor))
+        }
         if (w.spoolMax) ws.spool = Math.min(w.spoolMax, ws.spool + (w.spoolPerCycle ?? 0))
         const end = cycleEnd(t, ws.next, w.cycle)
         const empty = !!ws.w.shots && --ws.shots <= 0
@@ -978,11 +1006,14 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
     }
 
     // ----- Damage of this instant.
+    const preHitA = trace && hits.get(A)!.some(v => v > 0) ? frac(A) : undefined
+    const preHitB = trace && hits.get(B)!.some(v => v > 0) ? frac(B) : undefined
     for (const [me, them] of pairs) {
       const before = { s: them.shield, a: them.armor }
       const dealt = applyDamage(them, layersNow(them, t), hits.get(them) as number[], (taken) => {
         if (them.rah) taken.forEach((v, i) => ((them.rah as NonNullable<State['rah']>).damage[i] += v))
       })
+      if (trace && dealt > 0) trace.impacts.push({ t, side: me.key, damage: dealt, beam: beams[me.key] })
       me.outcome.dealt += dealt
       me.dealtBucket += dealt
       // The first fall counts: a repair landing on an empty layer can bring it back for a moment.
@@ -1008,7 +1039,9 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
     if (!anyArmed || reachable || A.inFlight.length || B.inFlight.length) quietSince = null
     else quietSince ??= t
     if (quietSince !== null && t - quietSince >= OUT_OF_REACH_SEC) finished = true
-    if (t + 1e-9 >= nextSample || finished) {
+    // Keep event stops exact even between normal one-second samples.
+    const sampleDue = t + 1e-9 >= nextSample
+    if (sampleDue || finished || preHitA || preHitB || (trace && events.length !== beforeEvents)) {
       const fa = frac(A)
       const fb = frac(B)
       series.push({
@@ -1016,12 +1049,12 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         distance: d,
         transversal,
         pos: { ax: A.pos.x, ay: A.pos.y, bx: B.pos.x, by: B.pos.y },
-        a: { ...fa, v: length(A.vel), dealt: A.dealtBucket, ...(A.heat ? { heat: A.heat.peak() } : {}), ...atWork(A, t) },
-        b: { ...fb, v: length(B.vel), dealt: B.dealtBucket, ...(B.heat ? { heat: B.heat.peak() } : {}), ...atWork(B, t) }
+        a: { ...fa, ...(preHitA && { beforeHit: preHitA }), v: length(A.vel), dealt: A.dealtBucket, ...(A.heat ? { heat: A.heat.peak() } : {}), ...atWork(A, t) },
+        b: { ...fb, ...(preHitB && { beforeHit: preHitB }), v: length(B.vel), dealt: B.dealtBucket, ...(B.heat ? { heat: B.heat.peak() } : {}), ...atWork(B, t) }
       })
       A.dealtBucket = 0
       B.dealtBucket = 0
-      nextSample += 1
+      if (sampleDue) nextSample += 1
     }
     if (finished) {
       end = t
@@ -1046,7 +1079,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
   if (a.rah) A.outcome.armorResist = [...A.c.armor.resist]
   if (b.rah) B.outcome.armorResist = [...B.c.armor.resist]
   const winner = A.outcome.dead !== null && B.outcome.dead !== null ? 'both' : B.outcome.dead !== null ? 'a' : A.outcome.dead !== null ? 'b' : null
-  return { winner, end, a: A.outcome, b: B.outcome, events, series }
+  return { winner, end, a: A.outcome, b: B.outcome, events, series, ...(trace ? { trace } : {}) }
 }
 
 /** The fight at any moment between its points. Damage isn't blended: it is what the coming point says was dealt. */
@@ -1091,21 +1124,27 @@ export function frameAt(series: TimelinePoint[], t: number): TimelinePoint {
   if (t <= series[0].t) return series[0]
   const last = series[series.length - 1]
   if (t >= last.t) return last
-  let hi = 1
-  while (series[hi].t < t) hi++
+  let lo = 0
+  let hi = series.length - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (series[mid].t < t) lo = mid
+    else hi = mid
+  }
+  if (Math.abs(series[hi].t - t) < 1e-9) return series[hi]
   const p = series[hi - 1]
   const q = series[hi]
   const k = (t - p.t) / (q.t - p.t)
   const mix = (a: number, b: number): number => a + (b - a) * k
   const side = (x: TimelinePoint['a'], y: TimelinePoint['a']): TimelinePoint['a'] => ({
-    s: mix(x.s, y.s),
-    a: mix(x.a, y.a),
-    h: mix(x.h, y.h),
+    s: mix(x.s, y.beforeHit?.s ?? y.s),
+    a: mix(x.a, y.beforeHit?.a ?? y.a),
+    h: mix(x.h, y.beforeHit?.h ?? y.h),
     c: mix(x.c, y.c),
     v: mix(x.v, y.v),
     dealt: y.dealt,
     ...(x.heat !== undefined && y.heat !== undefined ? { heat: mix(x.heat, y.heat) } : {}),
-    // Modules switch at whole seconds: the earlier second's state holds until the next. Drones fly in between.
+    // Discrete module states hold until the next sample. Drones fly in between.
     ...(x.on ? { on: x.on } : {}),
     ...(x.hot ? { hot: x.hot } : {}),
     ...(y.out ? { out: x.out ?? [] } : x.out ? { out: x.out } : {}),

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CombatDirection, CombatEffect, CombatPilot, CombatResult, CombatScenario, CombatSideInfo } from '../../shared/combat'
 import type { Candidate, CombatAdvice, Problem, Rated } from '../../shared/combatAdvice'
+import { clock, eventStop, volleyAt, type ReplaySide } from '../../shared/combatReplay.ts'
 import { frameAt, recentDps, type Behavior, type Timeline, type TimelineEvent, type TimelinePoint } from '../../shared/combatTimeline'
 import type { FitBooster, FitSpec, FittableType, FleetBoost, SavedFit, SkillSource } from '../../shared/fit'
 import type { HeatPolicy } from '../../shared/heat.ts'
@@ -186,27 +187,6 @@ function Simulator() {
   }, [result])
   const [picking, setPicking] = useState(false)
   const [pickingYou, setPickingYou] = useState(false)
-  // A moment of the fight being replayed on the map; null: the map shows the setup.
-  const [replay, setReplay] = useState<number | null>(null)
-  /** The map on the whole screen, with the fight's timeline over it */
-  const stage = useRef<HTMLDivElement>(null)
-  const [full, setFull] = useState(false)
-  useEffect(() => {
-    const on = () => setFull(document.fullscreenElement === stage.current && !!stage.current)
-    document.addEventListener('fullscreenchange', on)
-    return () => document.removeEventListener('fullscreenchange', on)
-  }, [])
-  const toggleFull = () => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void stage.current?.requestFullscreen()
-  }
-  // The moment under the mouse on the fight charts: the map shows it while the mouse is there.
-  const [preview, setPreview] = useState<number | null>(null)
-  const timeline = result?.timeline
-  useEffect(() => setReplay(null), [timeline])
-  // Opponent's direction on the map is only for the picture: the physics depends on distance and headings.
-  const [bearing, setBearing] = useState(0)
-
   // ---------- Undo: the setup of the fight. Your fit is not in it: it follows the fitting tool. ----------
   const setup = useMemo<Setup>(() => ({ sc, ammoA, dronesA, boostA, fleetA, defender }), [sc, ammoA, dronesA, boostA, fleetA, defender])
   const [hist, setHist] = useState(() => historyStart(setup))
@@ -429,33 +409,9 @@ function Simulator() {
               {error && <div className="warn-box">{error}</div>}
               {ready ? (
                 <Card className="combat-map-card">
-                  <div ref={stage} className={`combat-arena ${full ? 'full' : ''}`}>
-                    <TacticalMap
-                      sc={sc}
-                      set={set}
-                      r={result!}
-                      bearing={bearing}
-                      setBearing={setBearing}
-                      maxSpeed={maxSpeed}
-                      replay={preview ?? replay}
-                      full={full}
-                      onFull={toggleFull}
-                    />
-                    <ModuleStrip r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} t={preview ?? replay} />
-                    {full && (
-                      <>
-                        <FightOverlay r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} t={preview ?? replay} onSeek={setReplay} />
-                        <div className="combat-arena-player">
-                          <Player end={result!.timeline.end} t={replay} setT={setReplay} />
-                        </div>
-                      </>
-                    )}
-                  </div>
+                  <ReplayStage sc={sc} set={set} maxSpeed={maxSpeed} r={result!} base={baseline?.result}
+                    fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} />
                   <div className="combat-timeline">
-                    <Player end={result!.timeline.end} t={replay} setT={setReplay} />
-                    <EventLane r={result!} cursor={preview ?? replay} onSeek={setReplay} />
-                    <FightCharts r={result!} base={baseline?.result} cursor={replay} onPreview={setPreview} onSeek={setReplay} />
-                    <FightLog r={result!} fits={{ a: (you ?? attacker!).fit, b: defender!.fit }} onSeek={setReplay} />
                     <TargetGraph r={result!} pilot={you ?? attacker!} distance={sc.distance} />
                     <Shortcuts />
                   </div>
@@ -647,7 +603,7 @@ function TacticalMap({
   bearing,
   setBearing,
   maxSpeed,
-  replay,
+  frame,
   full,
   onFull
 }: {
@@ -657,7 +613,7 @@ function TacticalMap({
   bearing: number
   setBearing: (b: number) => void
   maxSpeed: { a: number; b: number }
-  replay: number | null
+  frame: TimelinePoint | null
   full?: boolean
   onFull?: () => void
 }) {
@@ -676,6 +632,19 @@ function TacticalMap({
     if (!drag) setView(niceRange(Math.max(sc.distance / 0.8, 5_000)))
   }, [sc.distance, drag])
 
+  const mapRef = useRef<SVGSVGElement>(null)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return
+      e.preventDefault()
+      zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15)
+    }
+    map.addEventListener('wheel', wheel, { passive: false })
+    return () => map.removeEventListener('wheel', wheel)
+  }, [])
+
   // The replay frames the whole fight once, so the picture doesn't jump about while it plays.
   const series = r.timeline.series
   const world = useMemo(() => {
@@ -685,13 +654,19 @@ function TacticalMap({
     const y = (Math.min(...ys) + Math.max(...ys)) / 2
     return { x, y, reach: Math.max(1000, Math.max(...xs) - x, Math.max(...ys) - y) * 1.15 }
   }, [series])
-  const frame = replay === null ? null : frameAt(series, replay)
+  const [follow, setFollow] = useState(true)
+  const [ranges, setRanges] = useState(true)
+  const [paths, setPaths] = useState(true)
   /** Zoom on top of the automatic fit: 1 = fitted; the wheel and the +/− buttons change it. */
   const [zoom, setZoom] = useState(1)
   const zoomBy = (f: number) => setZoom((z) => Math.min(16, Math.max(0.25, z * f)))
-  // Zoomed into a replay: follow the fight (the middle between the ships) instead of the whole fight's frame.
-  const focus = frame && zoom > 1 ? { x: (frame.pos.ax + frame.pos.bx) / 2, y: (frame.pos.ay + frame.pos.by) / 2 } : world
-  const k = (frame ? (R - 20) / world.reach : R / view) * zoom
+  const focus = frame && follow ? { x: (frame.pos.ax + frame.pos.bx) / 2, y: (frame.pos.ay + frame.pos.by) / 2 } : world
+  const reach = frame && follow ? Math.max(1000, frame.distance * 0.86) : world.reach
+  const k = (frame ? (R - 20) / reach : R / view) * zoom
+  const resetView = () => {
+    setZoom(1)
+    setPan({ x: 0, y: 0 })
+  }
   const rad = Math.PI / 180
   const ax = frame ? cx + (frame.pos.ax - focus.x) * k : cx
   const ay = frame ? cy - (frame.pos.ay - focus.y) * k : cy
@@ -794,7 +769,7 @@ function TacticalMap({
       />
     )
   }
-  const scaleKm = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].map((v) => v * 1000).find((v) => v * k >= 60) ?? 500_000
+  const scaleKm = [0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000].map((v) => v * 1000).find((v) => v * k >= 60) ?? 500_000
   // The speed labels sit past the arrow's tip, on its side of the ship.
   const tipLabel = (from: { x: number; y: number }, tip: { x: number; y: number }) => ({
     x: Math.max(8, Math.min(W - 8, tip.x + (tip.x >= from.x ? 11 : -11))),
@@ -831,7 +806,8 @@ function TacticalMap({
   const trail = (side: 'a' | 'b') =>
     frame
       ? series
-          .filter((p) => p.t <= frame.t)
+          .filter((p) => p.t <= frame.t && frame.t - p.t <= 30)
+          .concat(frame)
           .map((p, i) => {
             const x = cx + ((side === 'a' ? p.pos.ax : p.pos.bx) - focus.x) * k
             const y = cy - ((side === 'a' ? p.pos.ay : p.pos.by) - focus.y) * k
@@ -859,6 +835,13 @@ function TacticalMap({
   return (
     <div className="combat-map-wrap">
     <div className="combat-zoom">
+      <button className="ghost small" aria-pressed={ranges} onClick={() => setRanges(!ranges)}>Дальность</button>
+      {frame && <>
+        <button className="ghost small" aria-pressed={paths} onClick={() => setPaths(!paths)}>Следы</button>
+        <button className="ghost small" aria-pressed={follow} title="Держать оба корабля в кадре" onClick={() => { resetView(); setFollow(!follow) }}>
+          <Glyph name="map" size={13} /> Слежение
+        </button>
+      </>}
       <button className="ghost small" title={translate('Приблизить (колесо мыши)')} onClick={() => zoomBy(1.4)}>
         +
       </button>
@@ -874,19 +857,16 @@ function TacticalMap({
         <button
           className="ghost small"
           title={translate('Вернуть масштаб по размеру боя')}
-          onClick={() => {
-            setZoom(1)
-            setPan({ x: 0, y: 0 })
-          }}
+          onClick={resetView}
         >
           {translate('По размеру')}
         </button>
       )}
     </div>
     <svg
+      ref={mapRef}
       className={`combat-map ${drag ? 'dragging' : ''}`}
       viewBox={`0 0 ${W} ${H}`}
-      onWheel={(e) => zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15)}
       onPointerMove={onMove}
       onPointerUp={() => {
         setDrag(null)
@@ -928,20 +908,22 @@ function TacticalMap({
         }}
       />
       {[0.25, 0.5, 0.75, 1].map((f) => (
-        <circle key={f} cx={cx} cy={cy} r={R * f} className="map-grid" />
+        <circle pointerEvents="none" key={f} cx={cx} cy={cy} r={R * f} className="map-grid" />
       ))}
-      {rings('a')}
-      {rings('b')}
+      <g pointerEvents="none">
+        <path d={`M0,${cy} H${W} M${cx},0 V${H}`} className="map-grid" />
+        {ranges && rings('a')}
+        {ranges && rings('b')}
+      </g>
       {frame ? (
         <>
-          <path d={trail('a')} className="trail trail-a" />
-          <path d={trail('b')} className="trail trail-b" />
+          {paths && <g pointerEvents="none">
+            <path d={trail('a')} className="trail trail-a" />
+            <path d={trail('b')} className="trail trail-b" />
+          </g>}
           <line x1={ax} y1={ay} x2={bx} y2={by} className="los" />
-          {frame.a.dealt > 0 && !dead('a') && !dead('b') && <line x1={ax} y1={ay} x2={bx} y2={by} className="beam beam-a" />}
-          {frame.b.dealt > 0 && !dead('a') && !dead('b') && <line x1={bx} y1={by} x2={ax} y2={ay} className="beam beam-b" />}
-          <text x={(ax + bx) / 2} y={(ay + by) / 2 - 10} textAnchor="middle" className="los-label">
-            {km(frame.distance)}
-          </text>
+          <ReplayEffects timeline={r.timeline} t={frame.t} ax={ax} ay={ay} bx={bx} by={by} k={k}
+            ox={cx - focus.x * k} oy={cy + focus.y * k} />
           {(['a', 'b'] as const).map((side) =>
             (frame[side].dr ?? []).map(([typeId, count, where, sentry], g) => {
               // Gone with their ship, or back to it once the target is destroyed.
@@ -961,7 +943,8 @@ function TacticalMap({
                 return (
                   <g key={`${side}${typeId}${g}${i}`} className={`drone drone-${side}`}>
                     <circle cx={x} cy={y} r={7.5} />
-                    <image href={imageUrl.typeIcon(typeId, 32)} x={x - 6.5} y={y - 6.5} width={13} height={13} clipPath="url(#ship-icon-clip)" />
+                    <path d={`M${x} ${y-4} l4 4 -4 4 -4 -4 Z`} fill={side === 'a' ? 'var(--accent)' : 'var(--side-b)'} />
+                    <image onError={e => { e.currentTarget.style.display = 'none' }} href={imageUrl.typeIcon(typeId, 32)} x={x - 6.5} y={y - 6.5} width={13} height={13} clipPath="url(#ship-icon-clip)" />
                   </g>
                 )
               })
@@ -977,24 +960,6 @@ function TacticalMap({
             const grow = Math.min(1, age / (1.2 * speed))
             return <circle key={side} cx={side === 'a' ? ax : bx} cy={side === 'a' ? ay : by} r={18 + grow * 42} className="blast" opacity={(1 - grow) * 0.8} />
           })}
-          {(['a', 'b'] as const).map((side) => {
-            const x = side === 'a' ? ax : bx
-            const y = side === 'a' ? ay : by
-            const recent = r.timeline.events.filter((e) => e.side === side && e.t <= frame.t && frame.t - e.t <= Math.max(3, r.timeline.end / 12)).slice(-2)
-            return recent.map((e, i) => (
-              <text key={`${side}${e.kind}${e.t}`} x={x} y={y - 38 - i * 16} textAnchor="middle" className={`ev-label ev-${side}`}>
-                {EVENT_TEXT[e.kind]}
-              </text>
-            ))
-          })}
-          <text x={W - 12} y={20} textAnchor="end" className="rp-legend">
-            <tspan fill="var(--dmg-em)">{'● '}</tspan>
-            <tspan>щит</tspan>
-            <tspan fill="var(--warn)">{'  ● '}</tspan>
-            <tspan>броня</tspan>
-            <tspan fill="var(--bad-fill)">{'  ● '}</tspan>
-            <tspan>корпус</tspan>
-          </text>
         </>
       ) : (
         <>
@@ -1010,12 +975,18 @@ function TacticalMap({
       )}
       <g className={`ship ship-a ${dead('a') ? 'dead' : ''}`}>
         <circle cx={ax} cy={ay} r={17} />
-        <image href={imageUrl.typeIcon(r.a.shipTypeId, 64)} x={ax - 16} y={ay - 16} width={32} height={32} clipPath="url(#ship-icon-clip)" />
+        <g transform={`translate(${ax} ${ay})`}>
+          <path className="ship-silhouette" transform="rotate(90)" d="M0 -12 L10 9 L0 4 L-10 9 Z" />
+        </g>
+        <image key={r.a.shipTypeId} onError={e => { e.currentTarget.style.display = 'none' }} href={imageUrl.typeIcon(r.a.shipTypeId, 64)} x={ax - 16} y={ay - 16} width={32} height={32} clipPath="url(#ship-icon-clip)" />
         <circle cx={ax} cy={ay} r={17} className="ship-ring" />
       </g>
       <g className={`ship ship-b ${frame ? '' : 'draggable'} ${dead('b') ? 'dead' : ''}`} onPointerDown={(e) => (e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId), setDrag('b'))}>
         <circle cx={bx} cy={by} r={17} />
-        <image href={imageUrl.typeIcon(r.b.shipTypeId, 64)} x={bx - 16} y={by - 16} width={32} height={32} clipPath="url(#ship-icon-clip)" />
+        <g transform={`translate(${bx} ${by})`}>
+          <path className="ship-silhouette" transform="rotate(-90)" d="M0 -12 L10 9 L0 4 L-10 9 Z" />
+        </g>
+        <image key={r.b.shipTypeId} onError={e => { e.currentTarget.style.display = 'none' }} href={imageUrl.typeIcon(r.b.shipTypeId, 64)} x={bx - 16} y={by - 16} width={32} height={32} clipPath="url(#ship-icon-clip)" />
         <circle cx={bx} cy={by} r={17} className="ship-ring" />
       </g>
       {!frame && (
@@ -1033,11 +1004,59 @@ function TacticalMap({
       <g className="map-scale">
         <line x1={16} y1={H - 16} x2={16 + scaleKm * k} y2={H - 16} />
         <text x={16} y={H - 22}>
-          {km(scaleKm)}
+          {scaleKm < 1000 ? fmtNum(scaleKm) + ' ' + translate('м') : km(scaleKm)}
         </text>
       </g>
     </svg>
     </div>
+  )
+}
+
+/** Effects use simulation time, so a pause or backwards seek reproduces the same frame. */
+function ReplayEffects({ timeline, t, ax, ay, bx, by, k, ox, oy }: {
+  timeline: Timeline
+  t: number
+  ax: number; ay: number; bx: number; by: number
+  k: number; ox: number; oy: number
+}) {
+  const trace = timeline.trace
+  if (!trace) return null
+  const impacts = trace.impacts.filter(hit => hit.t <= t + 1e-6 && t - hit.t < 0.85)
+  return (
+    <g pointerEvents="none">
+      {trace.volleys.map((v, i) => {
+        const p = volleyAt(v, t, trace.dt)
+        if (!p) return null
+        const x = ox + p.x * k
+        const y = oy - p.y * k
+        const angle = Math.atan2(-p.dy, p.dx) * 180 / Math.PI
+        return (
+          <g key={i} className={'flight replay-' + v.side} transform={`translate(${x} ${y})`}>
+            <g transform={`rotate(${angle})`}>
+              <path d="M-21 0 L-2 -2 L3 0 L-2 2 Z" />
+              <circle r="3" />
+            </g>
+            {v.count > 1 && <text x={0} y={-8} textAnchor="middle">{'×' + v.count}</text>}
+          </g>
+        )
+      })}
+      {(['a', 'b'] as const).map(side => {
+        const hits = impacts.filter(hit => hit.side === side)
+        const last = hits.at(-1)
+        if (!last) return null
+        const age = Math.max(0, t - last.t)
+        const x = side === 'a' ? bx : ax
+        const y = side === 'a' ? by : ay
+        const total = hits.reduce((sum, hit) => sum + hit.damage, 0)
+        return (
+          <g key={side} className={'replay-hit replay-' + side} opacity={Math.min(1, (0.85 - age) * 3)}>
+            {last.beam && age < 0.28 && <line x1={ax} y1={ay} x2={bx} y2={by} opacity={1 - age / 0.28} />}
+            <circle cx={x} cy={y} r={32 + age * 18} opacity={Math.max(0, 1 - age * 2)} />
+            <text x={x} y={y < 66 ? y + 52 : y - 39 - age * 14} textAnchor="middle">{'−' + n1(total)}</text>
+          </g>
+        )
+      })}
+    </g>
   )
 }
 
@@ -1072,26 +1091,21 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
           const state = t === null ? 'ready' : out.has(i) ? 'out' : hot.has(i) && on.has(i) ? 'hot' : on.has(i) ? 'on' : 'idle'
           const label = state === 'ready' ? tn(getBasic(m.typeId)?.n, lang) : `${tn(getBasic(m.typeId)?.n, lang)}: ${translate(MODULE_STATE[state])}`
           return (
-            <span key={i} className={`combat-module ${state}`} title={label}>
-              <img src={imageUrl.typeIcon(m.typeId, 32)} width={24} height={24} alt="" />
+            <span key={i} className={`combat-module ${state}`} title={label} data-fallback={tn(getBasic(m.typeId)?.n, lang).slice(0, 2) || String(i + 1)}>
+              <img key={m.typeId} onError={e => { e.currentTarget.hidden = true }} src={imageUrl.typeIcon(m.typeId, 32)} width={24} height={24} alt="" />
             </span>
           )
         })}
         {drones.map(([typeId, count, where], g) => (
           <span
-            key={`d${g}`}
+            key={`d${g}`} data-fallback="◇"
             className={`combat-module ${t === null ? 'ready' : where === 1 ? 'on' : 'idle'}`}
             title={`${tn(getBasic(typeId)?.n, lang)} ×${count}${t === null ? '' : `: ${translate(where < 0 ? 'в отсеке' : where < 1 ? 'летят к цели' : 'атакуют')}`}`}
           >
-            <img src={imageUrl.typeIcon(typeId, 32)} width={24} height={24} alt="" />
+            <img key={typeId} onError={e => { e.currentTarget.hidden = true }} src={imageUrl.typeIcon(typeId, 32)} width={24} height={24} alt="" />
             <span className="combat-module-count">{count}</span>
           </span>
         ))}
-        {t !== null && (
-          <span className="combat-live" title={translate('Урон по цели за последние 20 с после её резистов и скорость корабля в этот момент')}>
-            <b>{n1(recentDps(series, t, key))}</b> DPS · <b>{n1(f.v)}</b> {translate('м/с')}
-          </span>
-        )}
       </div>
     )
   }
@@ -1105,94 +1119,187 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
 
 const MODULE_STATE = { on: 'работает', hot: 'работает с перегревом', out: 'выгорел', idle: 'не работает' } as const
 
-const PLAY_SPEEDS = [1, 2, 4, 8, 16, 32]
+const PLAY_SPEEDS = [0.5, 1, 2, 4, 8, 16, 32]
+const initialSpeed = (end: number) => PLAY_SPEEDS.find(s => s >= 1 && end / s <= 20) ?? 32
 
-/** Plays the fight on the map; the slider also takes you to any moment. */
-function Player({ end, t, setT }: { end: number; t: number | null; setT: (t: number | null) => void }) {
+/** Keep one clock and one keyboard handler across fullscreen changes. The surrounding fit editor
+ * stays out of the animation loop. All user seeks pause the clock, including chart and log clicks. */
+function ReplayStage({ r, base, fits, sc, set, maxSpeed }: {
+  r: CombatResult
+  base?: CombatResult
+  fits: { a: FitSpec; b: FitSpec }
+  sc: CombatScenario
+  set: (p: Partial<CombatScenario>) => void
+  maxSpeed: { a: number; b: number }
+}) {
+  const tl = r.timeline
+  const stage = useRef<HTMLDivElement>(null)
+  const [bearing, setBearing] = useState(0)
+  const [full, setFull] = useState(false)
+  const [replay, setReplay] = useState<number | null>(null)
+  const [preview, setPreview] = useState<number | null>(null)
   const [playing, setPlaying] = useState(false)
-  // By default a fight of any length plays in about twenty seconds.
-  const [speed, setSpeed] = useState(1)
-  useEffect(() => setSpeed(PLAY_SPEEDS.find((s) => end / s <= 20) ?? 32), [end])
+  const [speed, setSpeed] = useState(() => initialSpeed(tl.end))
+  const [showLog, setShowLog] = useState(false)
+  const cursor = preview ?? replay
+  const seek = (t: number | null) => {
+    setPlaying(false)
+    setPreview(null)
+    setReplay(t === null ? null : Math.max(0, Math.min(tl.end, t)))
+  }
   useEffect(() => {
-    if (t === null) setPlaying(false)
-  }, [t])
+    seek(null)
+    setSpeed(initialSpeed(tl.end))
+  }, [tl])
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === stage.current && !!stage.current)
+    document.addEventListener('fullscreenchange', on)
+    return () => document.removeEventListener('fullscreenchange', on)
+  }, [])
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void stage.current?.requestFullscreen()
+  }
   useEffect(() => {
     if (!playing) return
     let raf = 0
-    let last = performance.now()
-    let now = t ?? 0
-    const step = (at: number) => {
-      now = Math.min(end, now + ((at - last) / 1000) * speed)
-      last = at
-      setT(now)
-      if (now >= end) setPlaying(false)
-      else raf = requestAnimationFrame(step)
+    const start = performance.now()
+    const offset = replay ?? 0
+    const advance = (now: number) => {
+      const t = Math.min(tl.end, offset + Math.max(0, now - start) * speed / 1000)
+      setReplay(t)
+      if (t >= tl.end) setPlaying(false)
+      else raf = requestAnimationFrame(advance)
     }
-    raf = requestAnimationFrame(step)
+    raf = requestAnimationFrame(advance)
     return () => cancelAnimationFrame(raf)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, speed, end])
-  const start = () => {
-    if (t === null || t >= end) setT(0)
-    setPlaying(true)
+  }, [playing, speed, tl])
+  const toggle = () => {
+    setPreview(null)
+    if (!playing && (replay === null || replay >= tl.end)) setReplay(0)
+    setPlaying(!playing && tl.end > 0)
   }
-  // Space plays and pauses, the arrows step (Shift: 10 s), Home and End go to the ends; not while typing.
-  const keys = useRef({ start, playing, t })
-  keys.current = { start, playing, t }
+  const keys = useRef({ toggle, seek, replay })
+  keys.current = { toggle, seek, replay }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
+      const el = e.target as HTMLElement | null
+      if (typing(el) && !(el?.tagName === 'BUTTON' && stage.current?.contains(el) && e.key !== ' ')) return
       const k = keys.current
-      const go = (to: number) => {
-        setPlaying(false)
-        setT(Math.max(0, Math.min(end, to)))
-      }
-      if (e.key === ' ') k.playing ? setPlaying(false) : k.start()
-      else if (e.key === 'ArrowLeft') go((k.t ?? 0) - (e.shiftKey ? 10 : 1))
-      else if (e.key === 'ArrowRight') go((k.t ?? 0) + (e.shiftKey ? 10 : 1))
-      else if (e.key === 'Home') go(0)
-      else if (e.key === 'End') go(end)
+      if (e.key === ' ') {
+        if (!e.repeat) k.toggle()
+      } else if (e.key === 'ArrowLeft') k.seek((k.replay ?? 0) - (e.shiftKey ? 10 : 1))
+      else if (e.key === 'ArrowRight') k.seek((k.replay ?? 0) + (e.shiftKey ? 10 : 1))
+      else if (e.key === 'Home') k.seek(0)
+      else if (e.key === 'End') k.seek(tl.end)
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [end])
-  if (t === null)
+  }, [tl])
+  const previous = eventStop(tl.events, replay, -1)
+  const next = eventStop(tl.events, replay, 1)
+  const frame = cursor === null ? null : frameAt(tl.series, cursor)
+  const latest = cursor === null ? undefined : tl.events.filter(e => e.t <= cursor + 1e-6).at(-1)
+  const current = latest && tl.events.filter(e => e.t === latest.t)
+  const playLabel = playing ? 'Пауза' : replay === null ? 'Проиграть бой' : replay >= tl.end ? 'Сначала' : 'Играть'
+  return (
+    <>
+      <div ref={stage} className={full ? 'combat-arena full' : 'combat-arena'}>
+        <ReplayMeters frame={frame} r={r} />
+        <TacticalMap sc={sc} set={set} r={r} bearing={bearing} setBearing={setBearing} maxSpeed={maxSpeed}
+          frame={frame} full={full} onFull={toggleFull} />
+        <ModuleStrip r={r} fits={fits} t={cursor} />
+        <div className="replay-controls">
+          <div className="replay-actions">
+            <button className="replay-toggle" onClick={toggle} aria-label={playLabel} title={playLabel}>
+              <Glyph name={playing ? 'pause' : 'play'} size={15} />
+              {replay === null && <span>Проиграть бой</span>}
+            </button>
+            <button className="ghost small replay-back" aria-label="Предыдущее событие" title="Предыдущее событие"
+              disabled={previous === undefined} onClick={() => previous !== undefined && seek(previous)}><Glyph name="chevron" size={15} /></button>
+            <button className="ghost small replay-next" aria-label="Следующее событие" title="Следующее событие"
+              disabled={next === undefined} onClick={() => next !== undefined && seek(next)}><Glyph name="chevron" size={15} /></button>
+            <span className="replay-clock">{clock(cursor ?? 0)} <span>/ {clock(tl.end)}</span></span>
+            <select aria-label="Скорость воспроизведения" value={speed} onChange={e => setSpeed(Number(e.target.value))}>
+              {PLAY_SPEEDS.map(s => <option key={s} value={s}>{'×' + n1(s)}</option>)}
+            </select>
+            {replay !== null && <button className="ghost small" onClick={() => seek(null)}>К расстановке</button>}
+            {full && <button className="ghost small" aria-pressed={showLog} onClick={() => setShowLog(!showLog)}>Журнал</button>}
+          </div>
+          <input type="range" min={0} max={tl.end} step={0.1} value={cursor ?? 0} disabled={!tl.end}
+            aria-label="Время боя" aria-valuetext={clock(cursor ?? 0)} onChange={e => seek(Number(e.target.value))} />
+          <div className="replay-status">
+            <span className="replay-mode">{!frame ? 'Расстановка' : preview !== null ? 'Просмотр' : frame.t >= tl.end ? 'Бой завершён' : playing ? 'Повтор' : 'Пауза'}</span>
+            {latest && current && <button className="replay-event" onClick={() => seek(latest.t)}
+              title={current.map(e => translate(e.side === 'a' ? 'Вы' : 'Противник') + ' · ' + translate(EVENT_TEXT[e.kind])).join(' / ')}>
+              <time>{clock(latest.t)}</time>
+              <b className={latest.side === 'a' ? 'legend-a' : 'legend-b'}>{latest.side === 'a' ? 'Вы' : 'Противник'}</b>
+              <span>{EVENT_TEXT[latest.kind]}</span>
+              {current.length > 1 && <strong>{'+' + (current.length - 1)}</strong>}
+            </button>}
+          </div>
+        </div>
+        {full && showLog && <FightOverlay r={r} fits={fits} t={cursor} onSeek={seek} />}
+      </div>
+      <div className="combat-timeline">
+        <EventLane r={r} cursor={cursor} onSeek={seek} />
+        <FightCharts r={r} base={base} cursor={replay} onPreview={playing ? () => {} : setPreview} onSeek={seek} />
+        <FightLog r={r} fits={fits} onSeek={seek} />
+      </div>
+    </>
+  )
+}
+
+function ReplayMeters({ r, frame }: { r: CombatResult; frame: TimelinePoint | null }) {
+  const lang = useLang()
+  const a = useTypeBasic(r.a.shipTypeId)
+  const b = useTypeBasic(r.b.shipTypeId)
+  const pilot = (side: ReplaySide) => {
+    const p = frame?.[side] ?? { s: 1, a: 1, h: 1, c: 1, v: r[side].speed, heat: undefined }
+    const name = tn((side === 'a' ? a : b)?.n, lang) || r[side].name
+    const dead = r.timeline[side].dead
+    const destroyed = frame && dead !== null && frame.t >= dead
+    const stats = [['s', 'Щит'], ['a', 'Броня'], ['h', 'Корпус'], ['c', 'Накопитель']] as const
     return (
-      <div className="combat-player">
-        <button onClick={start}>
-          <Glyph name="play" size={13} /> Проиграть бой
-        </button>
-        <span className="time">{duration(end)}</span>
+      <div className={'replay-pilot replay-' + side}>
+        <div className="replay-id">
+          <b title={name} translate="no">{name}</b>
+          <span>{side === 'a' ? 'Вы' : 'Противник'}</span>
+        </div>
+        <div className="replay-values">
+          {destroyed ? <strong>Уничтожен</strong> : <>
+            {frame ? (
+              <span title="Урон по цели за последние 20 с после её резистов и скорость корабля в этот момент">
+                <b>{Math.round(recentDps(r.timeline.series, frame.t, side))}</b> DPS
+              </span>
+            ) : <span><b>{fmtNum(Math.round(r[side].ehp))}</b> EHP</span>}
+            <span><b>{Math.round(p.v)}</b> м/с</span>
+            {p.heat !== undefined && <span className="replay-heat" title="Нагрев стойки, %"><Glyph name="bolt" size={12} />{Math.round(p.heat * 100)}%</span>}
+          </>}
+        </div>
+        <div className="replay-meters">
+          {stats.map(([id, label]) => (
+            <div key={id} className={'replay-meter meter-' + id} title={translate(label) + ' ' + n1(p[id] * 100) + '%'}>
+              <div><span>{label}</span><b>{Math.round(p[id] * 100)}%</b></div>
+              <i><i style={{ width: (p[id] * 100) + '%' }} /></i>
+            </div>
+          ))}
+        </div>
       </div>
     )
+  }
   return (
-    <div className="combat-player">
-      <button className="ghost small" title={playing ? 'Пауза' : 'Играть'} onClick={() => (playing ? setPlaying(false) : start())}>
-        <Glyph name={playing ? 'pause' : 'play'} size={13} />
-      </button>
-      <input
-        type="range"
-        min={0}
-        max={end}
-        step={0.1}
-        value={t}
-        onChange={(e) => {
-          setPlaying(false)
-          setT(Number(e.target.value))
-        }}
-      />
-      <span className="time">{`${translate(duration(t))} / ${translate(duration(end))}`}</span>
-      {[1, 4, 16].concat(PLAY_SPEEDS.includes(speed) && ![1, 4, 16].includes(speed) ? [speed] : []).sort((a, b) => a - b).map((s) => (
-        <button key={s} className={`ghost small speed ${s === speed ? 'active' : ''}`} onClick={() => setSpeed(s)}>
-          {`×${s}`}
-        </button>
-      ))}
-      <button className="ghost small" onClick={() => setT(null)}>
-        К расстановке
-      </button>
+    <div className="replay-hud">
+      {pilot('a')}
+      <div className="replay-gap">
+        <span>Дистанция</span>
+        <b>{km(frame?.distance ?? r.timeline.series[0].distance)}</b>
+        <span title="Поперечная скорость">{Math.round(frame?.transversal ?? r.transversal)} м/с</span>
+      </div>
+      {pilot('b')}
     </div>
   )
 }
@@ -2454,7 +2561,7 @@ function FightCharts({ r, base, cursor, onPreview, onSeek }: { r: CombatResult; 
   const pts = tl.series
   const at = hover !== null ? pts[Math.min(hover, pts.length - 1)] : null
   const span = Math.max(1, tl.end, base?.timeline.end ?? 0)
-  const dist = pts.map((p) => p.distance / 1000)
+  const dist = useMemo(() => pts.map((p) => p.distance / 1000), [pts])
   const flatDistance = dist.length > 0 && Math.max(...dist) - Math.min(...dist) < Math.max(0.05, Math.max(...dist) * 0.01)
   // A capacitor that stays high (never below 70% while the ship is alive) looks flat on a short chart: its lowest
   // point is said in a line instead.
@@ -2542,13 +2649,13 @@ function TargetGraph({ r, pilot, distance }: { r: CombatResult; pilot: CombatPil
 /** Every event of the fight in a list, folded away: the lane above shows the important ones. */
 /** Full screen: what has happened so far, newest on top, over the map; a click jumps the replay there. */
 function FightOverlay({ r, fits, t, onSeek }: { r: CombatResult; fits: { a: FitSpec; b: FitSpec }; t: number | null; onSeek: (t: number) => void }) {
-  const now = t ?? r.timeline.end
+  const now = t ?? 0
   const past = r.timeline.events.filter((e) => e.t <= now + 1e-6)
   const frame = r.timeline.series.length ? frameAt(r.timeline.series, now) : null
   return (
     <div className="combat-overlay">
       <div className="combat-overlay-head">
-        <b>{duration(now)}</b>
+        <b>{clock(now)}</b>
         {frame && <span className="muted">{` · ${km(frame.distance)}`}</span>}
       </div>
       {past.length === 0 ? (
@@ -2559,8 +2666,8 @@ function FightOverlay({ r, fits, t, onSeek }: { r: CombatResult; fits: { a: FitS
             .slice(-12)
             .reverse()
             .map((e, i) => (
-              <li key={`${e.t}${e.side}${e.kind}`} className={i === 0 ? 'latest' : ''} onClick={() => onSeek(e.t)}>
-                <span className="muted">{duration(e.t)}</span> <span className={e.side === 'a' ? 'legend-a' : 'legend-b'}>{e.side === 'a' ? translate('Вы') : translate('Противник')}</span>{' '}
+              <li key={`${e.t}${e.side}${e.kind}${i}`} className={i === 0 ? 'latest' : ''} onClick={() => onSeek(e.t)}>
+                <span className="muted">{clock(e.t)}</span> <span className={e.side === 'a' ? 'legend-a' : 'legend-b'}>{e.side === 'a' ? translate('Вы') : translate('Противник')}</span>{' '}
                 {translate(EVENT_TEXT[e.kind])}
                 {e.kind === 'burnout' && e.index !== undefined && <ModuleName fit={e.side === 'a' ? fits.a : fits.b} index={e.index} />}
               </li>
@@ -2663,6 +2770,12 @@ function FightRow({ row, pts, span, end, hover, setHover, cursor, onSeek, events
   const x = (t: number) => pad.l + (t / span) * (W - pad.l - pad.r)
   const y = (v: number) => H - pad.b - (Math.min(v, row.max) / (row.max || 1)) * (H - pad.t - pad.b)
   const path = (vals: number[], at: TimelinePoint[] = pts) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(at[i].t).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+  const lines = useMemo(() => ({
+    a: path(row.a),
+    b: row.b ? path(row.b) : undefined,
+    baseA: row.base && path(row.base.a, row.base.pts),
+    baseB: row.base && path(row.base.b, row.base.pts)
+  }), [row, pts, span])
   // Two sides on the same line (a mirror fight): the second one dashed, so both show.
   const same = !!row.b && row.a.every((v, i) => Math.abs(v - (row.b as number[])[i]) < 0.5)
   const timeAt = (e: React.MouseEvent) => {
@@ -2696,10 +2809,10 @@ function FightRow({ row, pts, span, end, hover, setHover, cursor, onSeek, events
         <text x={x(end)} y={H - 3} textAnchor="end">
           {duration(end)}
         </text>
-        {row.base && <path d={path(row.base.a, row.base.pts)} className="line-base line-base-a" />}
-        {row.base && <path d={path(row.base.b, row.base.pts)} className="line-base line-base-b" />}
-        <path d={path(row.a)} className="line-a" />
-        {row.b && <path d={path(row.b)} className={`line-b${same ? ' same' : ''}`} />}
+        {row.base && <path d={lines.baseA} className="line-base line-base-a" />}
+        {row.base && <path d={lines.baseB} className="line-base line-base-b" />}
+        <path d={lines.a} className="line-a" />
+        {row.b && <path d={lines.b} className={`line-b${same ? ' same' : ''}`} />}
         {events.map((e, i) => {
           const near = pts.reduce((best, p, j) => (Math.abs(p.t - e.t) < Math.abs(pts[best].t - e.t) ? j : best), 0)
           return (
