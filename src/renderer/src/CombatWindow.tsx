@@ -1806,7 +1806,7 @@ function CombatTop({
     <div className="combat-top">
       <div className="combat-top-row">
         <div className={`combat-top-verdict ${v.cls}`}>{v.text}</div>
-        {luck(tl) && (
+        {luck(tl) > 0 && (
           <span className="combat-luck" title="В игре каждый цикл ECM — бросок кубика. Повтор показывает средний случай: ожидаемое число джамов, округлённое. Один удачный или неудачный джам может перевернуть бой.">
             ECM: дело удачи, джам до {Math.round(luck(tl) * 100)}% за цикл
           </span>
