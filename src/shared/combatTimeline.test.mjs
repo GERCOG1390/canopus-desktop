@@ -406,12 +406,12 @@ test('a ship with no RAH keeps its armor resists as they are', () => {
 // ---------- Holding an orbit: within a kilometre of what was asked, once there
 
 const craft = (v, align) => ship({ hull: layer(1e9), off: { maxVelocity: v, signature: 100, alignSec: align } })
-const orbitFight = (va, aa, vb, ab, range, start = range, headings = [90, 90]) =>
+const orbitFight = (va, aa, vb, ab, range, start = range, dirs = [1, 1]) =>
   runTimeline(
     craft(va, aa),
     craft(vb, ab),
-    orders({ behavior: 'orbit', range, speed: va, heading: headings[0] }),
-    orders({ behavior: 'orbit', range, speed: vb, heading: headings[1] }),
+    orders({ behavior: 'orbit', range, speed: va, heading: 90, orbitDir: dirs[0] }),
+    orders({ behavior: 'orbit', range, speed: vb, heading: 90, orbitDir: dirs[1] }),
     start
   )
 const worstAfter = (r, range, t) => Math.max(...r.series.filter((p) => p.t >= t).map((p) => Math.abs(p.distance - range)))
@@ -436,21 +436,27 @@ for (const [va, aa, vb, ab, range] of [
     const r = orbitFight(va, aa, vb, ab, range)
     assert.ok(worstAfter(r, range, 0) <= 1000, `off by ${Math.round(worstAfter(r, range, 0))}`)
     const last = r.series.at(-1)
-    if (va === vb && aa === ab) {
-      // Equal world headings at equal speed: both are moving, but neither sweeps across the other.
-      close(last.transversal, 0)
-      close(last.a.v, va)
-      close(last.b.v, vb)
-      close(last.distance, range)
-    } else assert.ok(last.transversal > 0)
+    // Turning the same way, the two circle a shared centre and pass each other: their speeds add up across the line.
+    if (va && vb) assert.ok(last.transversal > 0.5 * Math.max(va, vb), `transversal ${Math.round(last.transversal)}`)
+    else assert.ok(last.transversal > 0)
   })
 }
 
 test('orbit: from far off it comes in and then holds; opposite turns too', () => {
   const r = orbitFight(225, 8, 1036, 11, 10000, 40000)
   assert.ok(worstAfter(r, 10000, 120) <= 1000, `off by ${Math.round(worstAfter(r, 10000, 120))}`)
-  const opposite = orbitFight(225, 8, 1036, 11, 21100, 21100, [90, 270])
+  const opposite = orbitFight(225, 8, 1036, 11, 21100, 21100, [1, -1])
   assert.ok(worstAfter(opposite, 21100, 0) <= 1000, `off by ${Math.round(worstAfter(opposite, 21100, 0))}`)
+})
+
+test('orbit: a mirror pair turning the same way circles at full transversal; opposite senses fly side by side', () => {
+  const same = orbitFight(1200, 3, 1200, 3, 10000)
+  const last = same.series.at(-1)
+  assert.ok(worstAfter(same, 10000, 30) <= 1000, `off by ${Math.round(worstAfter(same, 10000, 30))}`)
+  assert.ok(last.transversal > 2 * 1200 * 0.9, `transversal ${Math.round(last.transversal)}`)
+  const parallel = orbitFight(1200, 3, 1200, 3, 10000, 10000, [1, -1]).series.at(-1)
+  close(parallel.transversal, 0, 1)
+  close(parallel.distance, 10000, 1)
 })
 
 test('orbit: a web mid-way does not throw it off', () => {
@@ -901,7 +907,7 @@ test('the first sample has no travel, heat or free recharge, and alignment follo
 })
 
 test('mirror orbits conserve the midpoint', () => {
-  const r = orbitFight(400, 5, 400, 5, 5000, 7500, [90, 270])
+  const r = orbitFight(400, 5, 400, 5, 5000, 7500, [1, 1])
   assert.ok(r.series.at(-1).transversal > 500)
   for (const { pos, a, b } of r.series) {
     close(pos.ax + pos.bx, 7500)

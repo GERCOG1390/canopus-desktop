@@ -35,6 +35,10 @@ export interface CombatScenario {
   /** What each ship does once the fight starts; undefined = keeps its course and speed */
   behaviorA?: Behavior
   behaviorB?: Behavior
+  /** Which way each orbit turns around the other ship, seen from above: 1 counter-clockwise, -1 clockwise; undefined = 1.
+   * The same sense on both sides circles a shared centre; opposite senses fly side by side. */
+  orbitDirA?: 1 | -1
+  orbitDirB?: 1 | -1
   /** Orbit or keep-at-range distance, m; undefined = the starting distance */
   rangeA?: number
   rangeB?: number

@@ -383,7 +383,8 @@ function Simulator() {
               )}
               {ready && !pickingYou && (
                 <SideBlock title="Приказ">
-                  <OrdersBox behavior={sc.behaviorA ?? 'free'} range={sc.rangeA} distance={sc.distance} onChange={(b, range) => set({ behaviorA: b, rangeA: range })} />
+                  <OrdersBox behavior={sc.behaviorA ?? 'free'} range={sc.rangeA} distance={sc.distance} onChange={(b, range) => set({ behaviorA: b, rangeA: range })}
+                    orbitDir={sc.orbitDirA ?? 1} onOrbitDir={(d) => set({ orbitDirA: d })} parallel={parallelOrbits(sc)} />
                 </SideBlock>
               )}
               {you && !pickingYou && (
@@ -420,7 +421,7 @@ function Simulator() {
                     <button className="ghost small" onClick={() => set({ speedA: 0, headingB: 90, speedB: result!.b.maxVelocity, behaviorA: 'stop', behaviorB: 'orbit', rangeB: undefined })}>
                       Противник на орбите
                     </button>
-                    <button className="ghost small" onClick={() => set({ headingA: 90, headingB: 270, speedA: result!.a.maxVelocity, speedB: result!.b.maxVelocity, behaviorA: 'orbit', behaviorB: 'orbit', rangeA: undefined, rangeB: undefined })}>
+                    <button className="ghost small" onClick={() => set({ headingA: 90, headingB: 270, speedA: result!.a.maxVelocity, speedB: result!.b.maxVelocity, behaviorA: 'orbit', behaviorB: 'orbit', orbitDirA: 1, orbitDirB: 1, rangeA: undefined, rangeB: undefined })}>
                       Встречные орбиты
                     </button>
                     <button className="ghost small" onClick={() => set({ headingA: 0, headingB: 180, speedA: result!.a.maxVelocity, speedB: result!.b.maxVelocity, behaviorA: 'approach', behaviorB: 'approach', rangeA: 500, rangeB: 500 })}>
@@ -503,7 +504,8 @@ function Simulator() {
               )}
               {ready && !picking && (
                 <SideBlock title="Приказ">
-                  <OrdersBox behavior={sc.behaviorB ?? 'free'} range={sc.rangeB} distance={sc.distance} onChange={(b, range) => set({ behaviorB: b, rangeB: range })} />
+                  <OrdersBox behavior={sc.behaviorB ?? 'free'} range={sc.rangeB} distance={sc.distance} onChange={(b, range) => set({ behaviorB: b, rangeB: range })}
+                    orbitDir={sc.orbitDirB ?? 1} onOrbitDir={(d) => set({ orbitDirB: d })} parallel={parallelOrbits(sc)} />
                 </SideBlock>
               )}
               {defender && !picking && (
@@ -1870,7 +1872,13 @@ const BEHAVIORS: [Behavior, string][] = [
   ['free', 'Курс с карты']
 ]
 
-function OrdersBox({ behavior, range, distance, onChange }: { behavior: Behavior; range?: number; distance: number; onChange: (b: Behavior, range: number | undefined) => void }) {
+/** Both ships orbit each other turning opposite ways: they fly side by side, with no transversal between them. */
+const parallelOrbits = (sc: CombatScenario): boolean => sc.behaviorA === 'orbit' && sc.behaviorB === 'orbit' && (sc.orbitDirA ?? 1) !== (sc.orbitDirB ?? 1)
+
+function OrdersBox({ behavior, range, distance, onChange, orbitDir, onOrbitDir, parallel }: {
+  behavior: Behavior; range?: number; distance: number; onChange: (b: Behavior, range: number | undefined) => void
+  orbitDir: 1 | -1; onOrbitDir: (d: 1 | -1) => void; parallel: boolean
+}) {
   const ranged = behavior === 'orbit' || behavior === 'keep' || behavior === 'approach'
   return (
     <div className="calc-form">
@@ -1889,6 +1897,15 @@ function OrdersBox({ behavior, range, distance, onChange }: { behavior: Behavior
           <input type="number" min={0} step={0.5} value={(range ?? distance) / 1000} onChange={(e) => onChange(behavior, Math.max(0, Number(e.target.value) || 0) * 1000)} />
         </label>
       )}
+      {behavior === 'orbit' && (
+        <label>
+          <select aria-label="Направление орбиты" value={orbitDir} onChange={(e) => onOrbitDir(Number(e.target.value) === -1 ? -1 : 1)}>
+            <option value={1}>Против часовой</option>
+            <option value={-1}>По часовой</option>
+          </select>
+        </label>
+      )}
+      {parallel && <p className="muted small">Орбиты в разные стороны: корабли летят рядом, поперечная скорость между ними почти нулевая.</p>}
     </div>
   )
 }

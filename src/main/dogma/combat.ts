@@ -474,8 +474,9 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
   const wantB = sc.propB ?? B.prop?.fitOn ?? false
   const heatA: HeatPolicy = sc.heatA ?? (A.fittedHot ? 'burn' : 'off')
   const heatB: HeatPolicy = sc.heatB ?? (B.fittedHot ? 'burn' : 'off')
-  const orders = (behavior: CombatScenario['behaviorA'], range: number | undefined, heading: number, speed: number, wantProp: boolean, useEwar: boolean, sig: number | undefined, heat: HeatPolicy, heatOnly?: number[]): Orders => ({
+  const orders = (orbitDir: CombatScenario['orbitDirA'], behavior: CombatScenario['behaviorA'], range: number | undefined, heading: number, speed: number, wantProp: boolean, useEwar: boolean, sig: number | undefined, heat: HeatPolicy, heatOnly?: number[]): Orders => ({
     behavior: behavior ?? 'free',
+    orbitDir,
     range: range ?? sc.distance,
     heading,
     speed,
@@ -488,8 +489,8 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
   const timeline = runTimeline(
     combatant(A, wantA),
     combatant(B, wantB),
-    orders(sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA, sc.heatOnlyA),
-    orders(sc.behaviorB, sc.rangeB, sc.headingB, sc.speedB, wantB, sc.ewarB !== false, sc.sigB, heatB, sc.heatOnlyB),
+    orders(sc.orbitDirA, sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA, sc.heatOnlyA),
+    orders(sc.orbitDirB, sc.behaviorB, sc.rangeB, sc.headingB, sc.speedB, wantB, sc.ewarB !== false, sc.sigB, heatB, sc.heatOnlyB),
     sc.distance,
     true
   )
@@ -500,8 +501,8 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
     const tl = runTimeline(
       combatant(A, wantA),
       combatant(B, !!B.prop),
-      orders(sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA, sc.heatOnlyA),
-      { behavior: 'approach', range: 1000, heading: sc.headingB, speed: 1e6, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB },
+      orders(sc.orbitDirA, sc.behaviorA, sc.rangeA, sc.headingA, sc.speedA, wantA, sc.ewarA !== false, sc.sigA, heatA, sc.heatOnlyA),
+      { behavior: 'approach', range: 1000, heading: sc.headingB, orbitDir: sc.orbitDirB, speed: 1e6, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB },
       sc.distance
     )
     return tl.winner === timeline.winner ? undefined : { winner: tl.winner, end: tl.end }
@@ -577,8 +578,8 @@ export async function advise(a: CombatPilot, b: CombatPilot, sc: CombatScenario)
   // Overheating stays as set for both: the search picks ammo, range and flying, not how hard to push the modules.
   const heatA: HeatPolicy = sc.heatA ?? (baseA.fittedHot ? 'burn' : 'off')
   const heatB: HeatPolicy = sc.heatB ?? (B.fittedHot ? 'burn' : 'off')
-  const mine = (c: Candidate): Orders => ({ behavior: c.behavior, range: c.range, heading: sc.headingA, speed: appliedSpeed(sideFor(c.ammo), B, sc, c.prop), wantProp: c.prop, useEwar: sc.ewarA !== false, sig: sc.sigA, heat: heatA, heatOnly: sc.heatOnlyA })
-  const theirs: Orders = { behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? sc.distance, heading: sc.headingB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB }
+  const mine = (c: Candidate): Orders => ({ behavior: c.behavior, range: c.range, heading: sc.headingA, orbitDir: sc.orbitDirA, speed: appliedSpeed(sideFor(c.ammo), B, sc, c.prop), wantProp: c.prop, useEwar: sc.ewarA !== false, sig: sc.sigA, heat: heatA, heatOnly: sc.heatOnlyA })
+  const theirs: Orders = { behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? sc.distance, heading: sc.headingB, orbitDir: sc.orbitDirB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB }
   const fightAgainst = (c: Candidate, opp: Orders): Timeline => runTimeline(combatant(sideFor(c.ammo), c.prop), enemy, mine(c), opp, sc.distance)
 
   const wantA = sc.propA ?? baseA.prop?.fitOn ?? false
@@ -603,7 +604,7 @@ export async function advise(a: CombatPilot, b: CombatPilot, sc: CombatScenario)
   let kiteRange = 0
   for (const w of B.base.offense.weapons) if (w.kind === 'turret' || w.kind === 'missile' || w.kind === 'vorton') kiteRange = Math.max(kiteRange, w.optimal ?? 0)
   kiteRange = kiteRange || sc.distance
-  const flat = { speed: 1e6, heading: sc.headingB, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB }
+  const flat = { speed: 1e6, heading: sc.headingB, orbitDir: sc.orbitDirB, wantProp: !!B.prop, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB }
   const enemyFull = combatant(B, !!B.prop)
   const reaction = (o: Orders): Rated => rate(found.best.candidate, runTimeline(combatant(sideFor(found.best.candidate.ammo), found.best.candidate.prop), enemyFull, mine(found.best.candidate), o, sc.distance), hp)
   return {
@@ -640,6 +641,7 @@ export async function explore(a: CombatPilot, b: CombatPilot, sc: CombatScenario
     behavior: sc.behaviorA ?? 'free',
     range: sc.rangeA ?? distance,
     heading: sc.headingA,
+    orbitDir: sc.orbitDirA,
     speed: sc.speedA,
     wantProp: wantA,
     useEwar: sc.ewarA !== false,
@@ -648,7 +650,7 @@ export async function explore(a: CombatPilot, b: CombatPilot, sc: CombatScenario
     heatOnly: sc.heatOnlyA,
     ...o
   })
-  const theirs = (distance: number): Orders => ({ behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? distance, heading: sc.headingB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB })
+  const theirs = (distance: number): Orders => ({ behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? distance, heading: sc.headingB, orbitDir: sc.orbitDirB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB })
   const enemy = combatant(B, wantB)
   const you = combatant(A, wantA)
   const summaryOf = (tl: Timeline) => summarize({ a: { hp: hp.a }, b: { hp: hp.b }, timeline: tl })

@@ -1,5 +1,5 @@
 {
- "sde": 3798390,
+ "sde": 3820848,
  "fits": {
   "Golden AC tackle": {
    "problems": 0,
@@ -3624,81 +3624,81 @@
  "fights": {
   "Rifter mirror at 1.5 km orbit": {
    "winner": "both",
-   "end": 18.4,
+   "end": 46,
    "a": {
-    "shieldDown": 9.6,
-    "armorDown": 12.8,
-    "dead": 18.4,
-    "dealt": 1664,
+    "shieldDown": 21.6,
+    "armorDown": 31.6,
+    "dead": 46,
+    "dealt": 1693,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.89
+     "c": 0.854
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 9.6,
-    "armorDown": 12.8,
-    "dead": 18.4,
-    "dealt": 1664,
+    "shieldDown": 21.6,
+    "armorDown": 31.6,
+    "dead": 46,
+    "dealt": 1693,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.89
+     "c": 0.854
     },
     "burnt": 0
    },
    "events": [
     "2.8 a locked",
     "2.8 b locked",
-    "9.6 b shieldDown",
-    "9.6 a shieldDown",
-    "12.8 b armorDown",
-    "12.8 a armorDown",
-    "18.4 a dead",
-    "18.4 b dead"
+    "21.6 b shieldDown",
+    "21.6 a shieldDown",
+    "31.6 b armorDown",
+    "31.6 a armorDown",
+    "46.0 a dead",
+    "46.0 b dead"
    ]
   },
   "Rifter mirror, you overheat until burnt": {
    "winner": "a",
-   "end": 17.2,
+   "end": 46,
    "a": {
-    "shieldDown": 9.6,
-    "armorDown": 14,
+    "shieldDown": 25,
+    "armorDown": 37.2,
     "dead": null,
-    "dealt": 1662,
+    "dealt": 1694,
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.287,
-     "c": 0.912
+     "h": 0.416,
+     "c": 0.854
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 8.4,
-    "armorDown": 11.8,
-    "dead": 17.2,
-    "dealt": 1539,
+    "shieldDown": 21.6,
+    "armorDown": 31.6,
+    "dead": 46,
+    "dealt": 1520,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.912
+     "c": 0.854
     },
     "burnt": 0
    },
    "events": [
     "2.8 a locked",
     "2.8 b locked",
-    "8.4 b shieldDown",
-    "9.6 a shieldDown",
-    "11.8 b armorDown",
-    "14.0 a armorDown",
-    "17.2 b dead"
+    "21.6 b shieldDown",
+    "25.0 a shieldDown",
+    "31.6 b armorDown",
+    "37.2 a armorDown",
+    "46.0 b dead"
    ]
   },
   "Merlin vs Kestrel, Kestrel kites at 15 km": {
@@ -3777,44 +3777,46 @@
    ]
   },
   "Thorax vs Rupture brawl, both heat safely": {
-   "winner": "a",
-   "end": 43.4,
+   "winner": "b",
+   "end": 72.6,
    "a": {
     "shieldDown": 7.4,
-    "armorDown": null,
-    "dead": null,
-    "dealt": 11751,
-    "left": {
-     "s": 0,
-     "a": 0.431,
-     "h": 1,
-     "c": 0.042
-    },
-    "burnt": 0
-   },
-   "b": {
-    "shieldDown": 6.6,
-    "armorDown": 35.6,
-    "dead": 43.4,
-    "dealt": 7712,
+    "armorDown": 60.2,
+    "dead": 72.6,
+    "dealt": 10358,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.908
+     "c": 0
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": 9.2,
+    "armorDown": 64.4,
+    "dead": null,
+    "dealt": 8890,
+    "left": {
+     "s": 0,
+     "a": 0,
+     "h": 0.75,
+     "c": 0.87
     },
     "burnt": 0
    },
    "events": [
     "3.8 a locked",
     "3.8 b locked",
-    "6.6 b shieldDown",
     "7.4 a shieldDown",
-    "35.6 b armorDown",
+    "9.2 b shieldDown",
     "37.6 a heatOff",
     "38.8 b heatOff",
     "40.2 a capEmpty",
-    "43.4 b dead"
+    "60.2 a armorDown",
+    "61.8 a heatOff",
+    "64.4 b armorDown",
+    "72.6 a dead"
    ]
   },
   "Caracal kites Vexor at 25 km": {
@@ -3861,39 +3863,37 @@
    "winner": "a",
    "end": 128.8,
    "a": {
-    "shieldDown": 119.4,
+    "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 25397,
+    "dealt": 25390,
     "left": {
-     "s": 0,
-     "a": 0.164,
+     "s": 0.141,
+     "a": 1,
      "h": 1,
-     "c": 0.005
+     "c": 0.15
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 84.6,
+    "shieldDown": 84.2,
     "armorDown": 104.2,
     "dead": 128.8,
-    "dealt": 27311,
+    "dealt": 21688,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.152
+     "c": 0.124
     },
     "burnt": 0
    },
    "events": [
     "2.2 b locked",
     "2.6 a locked",
-    "84.6 b shieldDown",
-    "87.6 a capEmpty",
-    "95.2 a propBlocked",
+    "17.2 a propBlocked",
+    "84.2 b shieldDown",
     "104.2 b armorDown",
-    "119.4 a shieldDown",
     "128.8 b dead"
    ]
   },
@@ -4019,42 +4019,40 @@
   },
   "Tengu vs Cerberus": {
    "winner": "a",
-   "end": 228.6,
+   "end": 165.6,
    "a": {
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 19961,
+    "dealt": 18220,
     "left": {
-     "s": 0.153,
+     "s": 0.323,
      "a": 1,
      "h": 1,
-     "c": 0
+     "c": 0.22
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 208.6,
-    "armorDown": 219.8,
-    "dead": 228.6,
-    "dealt": 25816,
+    "shieldDown": 139.8,
+    "armorDown": 148.8,
+    "dead": 165.6,
+    "dealt": 19157,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.459
+     "c": 0.443
     },
     "burnt": 0
    },
    "events": [
     "1.8 b locked",
     "3.0 a locked",
+    "139.8 b shieldDown",
+    "148.8 b armorDown",
     "151.0 a reload",
-    "179.2 b reload",
-    "208.6 b shieldDown",
-    "219.8 b armorDown",
-    "220.0 a capEmpty",
-    "228.6 b dead"
+    "165.6 b dead"
    ]
   },
   "Blaster Thorax vs Rupture with a tracking disruptor (range script) at 6 km": {
@@ -4295,7 +4293,7 @@
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 18249,
+    "dealt": 18251,
     "left": {
      "s": 0.173,
      "a": 1,

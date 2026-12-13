@@ -170,8 +170,10 @@ export interface Orders {
   behavior: Behavior
   /** Orbit, keep-at-range or approach distance, m */
   range: number
-  /** Degrees from the line between the ships: where 'free' flies, and which way an orbit turns */
+  /** Degrees from the line between the ships: where 'free' flies */
   heading: number
+  /** Which way an orbit turns around the other ship, seen from above: 1 counter-clockwise (the default), -1 clockwise */
+  orbitDir?: 1 | -1
   /** Top speed asked for, m/s; webs and the ship itself may hold it lower */
   speed: number
   wantProp: boolean
@@ -541,7 +543,7 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec): State {
     vel: { x: 0, y: 0 },
     desired: { x: 0, y: 0 },
     freeDir,
-    orbitSign: Math.sin(rad) < 0 ? -1 : 1,
+    orbitSign: o.orbitDir ?? 1,
     shield: c.shield.hp,
     armor: c.armor.hp,
     hull: c.hull.hp,
@@ -615,10 +617,13 @@ function desiredVelocity(me: State, other: State, d: number, speed: number): Vec
       // A wingman on a parallel course needs no turn once our sideways velocities agree.
       const turnSpeed = Math.abs((other.vel.y - me.vel.y) * radial.x - (other.vel.x - me.vel.x) * radial.y)
       const lean = Math.min(ORBIT_MAX_LEAN, (turnSpeed * tau) / Math.max(o.range, 1))
-      const k = Math.max(-1, Math.min(1, (d + opening * tau - o.range) / ORBIT_STIFFNESS_M + lean))
-      // The turn is chosen once in world terms: for the ship on the far side the tangent points the other way.
-      const side = me.key === 'a' ? 1 : -1
-      const tangent = { x: -radial.y * me.orbitSign * side, y: radial.x * me.orbitSign * side }
+      // When the other ship holds a distance too, both correct the same error: each takes half, or together they overshoot
+      // and swing until the speed bleeds away.
+      const share = other.o.behavior === 'orbit' || other.o.behavior === 'keep' ? 0.5 : 1
+      const k = Math.max(-1, Math.min(1, (share * (d + opening * tau - o.range)) / ORBIT_STIFFNESS_M + lean))
+      // The turn is a sense of rotation around the other ship. Two ships turning the same way circle a shared centre and
+      // pass each other; opposite senses fly side by side, with no transversal between them.
+      const tangent = { x: -radial.y * me.orbitSign, y: radial.x * me.orbitSign }
       const across = Math.sqrt(1 - k * k)
       return { x: (tangent.x * across + radial.x * k) * speed, y: (tangent.y * across + radial.y * k) * speed }
     }
