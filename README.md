@@ -30,7 +30,7 @@
 <td width="50%" valign="top">
 
 ### Fly the fight before you take it
-Your fit against theirs, flown second by second: orbits with real inertia, reloads, capacitor, neuts, webs and scrams, the Reactive Armor Hardener adapting, boosters from the first second. Then watch the replay — and press **Find the best** to let Canopus try every range, ammo and prop module for you.
+Your fit against theirs, flown second by second: orbits with real inertia, missiles that fly to the target, drones that fly (sentries, e-war drones, smartbombs against them), reloads, capacitor, neuts, webs and scrams, the Reactive Armor Hardener adapting, boosters from the first second. Then watch the replay — and press **Find the best** to let Canopus try every range, ammo and prop module for you.
 
 </td>
 <td width="50%" valign="top">
@@ -56,7 +56,7 @@ Fire any missile at any ship in 3D: the blast grows at its explosion velocity wh
 <td width="50%" valign="top">
 
 ### Every number, live
-Hover a module and every stat updates with the difference highlighted — before you fit it. A dogma engine of its own, checked against Pyfa 2.69.3 on 44 fits, with all 300 combat boosters in the game.
+Hover a module and every stat updates with the difference highlighted — before you fit it. A dogma engine of its own, checked against Pyfa 2.71.0 on 2,638 figures across 34 fits at skills IV and V, with all 300 combat boosters in the game.
 
 </td>
 <td width="50%" valign="top">
@@ -74,6 +74,18 @@ Hover a module and every stat updates with the difference highlighted — before
 Your characters, fits from the same dogma engine as the desktop app, the market, industry and planetary colonies, the map of New Eden, Thera and Turnur, incursions and faction warfare — with local notifications for skills, industry jobs, PI extractors, structure fuel and moon chunks. Free, no ads, English and Russian; much of it works without signing in.
 
 **[Get it on the App Store](https://apps.apple.com/us/app/canopus-for-eve-online/id6829985678)** · iOS / iPadOS 26.5 or later
+
+## New in 1.7.0
+
+The combat simulator flies the fight more like the game, so some fights end differently than in 1.6:
+- Ships orbiting each other circle and pass each other by default; each side can turn clockwise or counter-clockwise, and opposite turns (side by side, no transversal) are pointed out.
+- Missiles fly to their target and hit with its speed and signature at impact; those still in the air land after their ship dies, so "both die" can happen.
+- Sentries stay where they were dropped and track with their own signature resolution; e-war drones (webs, painters, dampeners, tracking disruptors, neuts, ECM) work, and smartbombs hit every deployed drone, yours too.
+- Capacitor warfare: Nosferatu compare GJ, not percent; capital neuts bite less into small ships; hulls with a Nosferatu bonus drain as in the game.
+- When ECM is in the fight, the top bar says the outcome depends on luck and how big the jam chance is.
+- Replay: one clock in and out of full screen, jumps between events, follow camera, range and trail toggles.
+- The fitting engine is checked against Pyfa 2.71.0: 2,638 figures across 34 fits at skills IV and V.
+- Lighter: each window loads only its own code and the installer is smaller. The kill radar tab got its mini-window switch.
 
 ## New in 1.6.3
 
