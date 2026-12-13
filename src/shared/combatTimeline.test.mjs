@@ -1044,3 +1044,152 @@ test('recorded drone damage never creates a beam from the owner', () => {
   assert.ok(r.trace.impacts.every(h => !h.beam))
   assert.equal(r.trace.volleys.length, 0)
 })
+
+// Drone profiles represent one member. Damage on the fitted weapon is the whole flight.
+const flight = (effect, overrides = {}) => gun({
+  kind: 'drone', speed: 1000, count: 2, cycle: 1, typeId: 2456,
+  dps: effect ? 0 : 20, damage: [effect ? 0 : 20, 0, 0, 0],
+  drone: { shield: layer(0), armor: layer(0), hull: layer(10), orbit: 0, cruise: 0, shieldRechargeSec: 0,
+    effect: effect && { range: 1500, falloff: 0, ...effect } },
+  ...overrides
+})
+const pulse = (o = {}) => gun({ kind: 'smartbomb', optimal: 500, damage: [12, 0, 0, 0], cycle: 2, need: 5, ...o })
+const record = (a, b, d = 3000, oa = {}, ob = {}) => runTimeline(a, b, orders(oa), orders(ob), d, true)
+
+test('a smartbomb triggers on a hostile flight before arrival without a ship lock and spends cap just once', () => {
+  const mine = ship({ weapons: [pulse()], lock: { range: 1000, scanResolution: 10 } })
+  const other = ship({ weapons: [flight()] })
+  for (const flip of [false, true]) {
+    const r = flip ? record(other, mine) : record(mine, other)
+    const victim = flip ? 'a' : 'b'
+    const source = flip ? 'b' : 'a'
+    assert.equal(r.trace.pulses.length, 1)
+    close(r.trace.pulses[0].t, 2.6)
+    assert.equal(r.events.find(e => e.kind === 'droneLost').count, 2)
+    close(r[source].left.c, 0.95)
+    close(r[source].dealt, 0)
+    close(r[victim].dealt, 0)
+    assert.equal(frameAt(r.series, 2.6)[victim].dr[0][1], 0)
+    assert.deepEqual(frameAt(r.series, 2.6)[victim].droneHp[0], [0, 0])
+  }
+})
+
+test('a pulse hits friendly deployed drones too, but does not fire for them alone or through an empty capacitor', () => {
+  const mixed = ship({ weapons: [pulse(), flight()] })
+  const closeFight = record(mixed, ship(), 500)
+  assert.equal(closeFight.events.find(e => e.kind === 'droneLost').side, 'a')
+  assert.equal(closeFight.series[0].a.dr[0][1], 0)
+  close(closeFight.series[0].b.h, 0.88)
+  assert.equal(record(mixed, ship(), 3000).trace.pulses.length, 0)
+  assert.equal(record({ ...mixed, capacity: 0 }, ship(), 500).trace.pulses.length, 0)
+  const inBay = record({ ...mixed, droneControlRange: 100 }, ship(), 500)
+  assert.equal(inBay.series[0].a.dr[0][2], -1)
+  assert.equal(inBay.series[0].a.dr[0][1], 2)
+})
+
+test('drone shield resists and armor absorb repeated pulses separately for each member', () => {
+  const w = flight()
+  w.drone.shield = layer(5, 0.5)
+  w.drone.armor = layer(5)
+  const r = record(ship({ weapons: [pulse()] }), ship({ weapons: [w] }))
+  for (const hp of frameAt(r.series, 2.6).b.droneHp[0]) close(hp, 13 / 20)
+  for (const hp of frameAt(r.series, 4.6).b.droneHp[0]) close(hp, 1 / 20)
+  close(r.events.find(e => e.kind === 'droneLost').t, 6.6)
+})
+
+test('a grazing pulse can remove one orbiting drone and halve subsequent flight DPS', () => {
+  const w = flight(undefined, { speed: 2000 })
+  w.drone.orbit = 400
+  w.drone.cruise = 400
+  const r = record(ship({ weapons: [pulse({ optimal: 1000, cycle: 2 })], hull: layer(500) }),
+    ship({ weapons: [w], hull: layer(500) }), 1000)
+  // Both drones are inside at t=0. Delay release until after the first pulse.
+  assert.equal(r.series[0].b.dr[0][1], 0)
+  const friendly = record(ship({ weapons: [pulse({ optimal: 1000, cycle: 2 }), w], lock: { range: 1e5, scanResolution: 10000 }, hull: layer(500) }),
+    ship({ hull: layer(500) }), 1000)
+  const lost = friendly.events.find(e => e.kind === 'droneLost')
+  close(lost.t, 2)
+  assert.equal(lost.count, 1)
+  assert.equal(frameAt(friendly.series, 2).a.dr[0][1], 1)
+  close(friendly.trace.impacts.find(h => h.t > 2).damage, 10 * FULL)
+})
+
+test('a sentry outside a pulse stays at its deployment point', () => {
+  const r = record(ship({ weapons: [pulse()] }), ship({ weapons: [flight(undefined, { speed: 0 })] }))
+  assert.equal(r.trace.pulses.length, 0)
+  assert.equal(r.winner, 'b')
+})
+
+test('SW projects from the drones and stacks per member with a ship web', () => {
+  const sw = flight({ kind: 'web', strength: -10 })
+  const web = { index: 1, typeId: 1, t: { kind: 'web', strength: -50, range: 1e6, falloff: 0 } }
+  const pilot = ship({ weapons: [sw], tactical: [web] })
+  const target = craft(200, 0.1)
+  const move = { behavior: 'flee', speed: 200 }
+  const r = record(pilot, target, 3000, {}, move)
+  const expected = 100 * (1 - 0.1 * Math.exp(-((1 / 2.67) ** 2))) * (1 - 0.1 * Math.exp(-((2 / 2.67) ** 2)))
+  close(r.series.at(-1).b.v, expected)
+  assert.ok(r.events.find(e => e.kind === 'droneEwar').t >= 1.6)
+  const off = record(pilot, target, 3000, { useEwar: false }, move)
+  close(off.series.at(-1).b.v, 200)
+  assert.equal(off.series[0].a.dr[0][2], -1)
+})
+
+test('TP increases missile application at impact, and TD reduces turret reach', () => {
+  const missile = gun({ ...traveling, explosionRadius: 200, cycle: 1000 })
+  const paint = flight({ kind: 'paint', strength: 50 }, { count: 1 })
+  const painted = record(ship({ weapons: [missile, paint] }), ship())
+  close(painted.a.dealt, 7.5)
+  const td = flight({ kind: 'td', bonuses: { tracking: -50, range: -50, falloff: -50 } })
+  const disruption = record(ship({ weapons: [td] }), ship({ weapons: [gun({ optimal: 3500 })] }))
+  close(disruption.b.dealt, 20 * FULL)
+})
+
+test('SD breaks an existing lock, EV drains only on cycle boundaries and respects resistance', () => {
+  const sd = flight({ kind: 'damp', bonuses: { lockRange: -50, scanResolution: -50 } })
+  const r = record(ship({ weapons: [sd] }), ship({ lock: { range: 4000, scanResolution: 10000 }, weapons: [gun()] }))
+  assert.ok(r.events.some(e => e.kind === 'lockLost' && e.side === 'b'))
+  const ev = flight({ kind: 'neut', amount: 10 }, { cycle: 6 })
+  const drained = record(ship({ weapons: [ev] }), ship({ neutResist: 0.5 }))
+  close(frameAt(drained.series, 1).b.c, 1)
+  close(frameAt(drained.series, 2).b.c, 0.9)
+  close(frameAt(drained.series, 7).b.c, 0.9)
+  close(frameAt(drained.series, 8).b.c, 0.8)
+})
+
+test('EC drones combine probabilities, break lock, allow reacquisition and leave deployed drones fighting', () => {
+  const ec = flight({ kind: 'ecm', strength: 3, jamSec: 5 }, { cycle: 20 })
+  const pilot = ship({ weapons: [ec], hull: layer(1e5) })
+  const other = ship({ weapons: [gun(), flight()], sensorStrength: 10, lock: { range: 1e5, scanResolution: 10000 } })
+  const r = record(pilot, other)
+  const jam = r.events.find(e => e.kind === 'jammed')
+  close(jam.chance, 0.51)
+  close(jam.t, 1.6)
+  close(r.events.find(e => e.kind === 'jamEnd').t, 6.6)
+  assert.equal(frameAt(r.series, 3).b.jammed, true)
+  assert.ok(r.events.some(e => e.kind === 'locked' && e.t > 6.6))
+  assert.ok(r.trace.impacts.some(h => h.t > 4 && h.t < 6 && !h.beam))
+  assert.ok(!r.trace.impacts.some(h => h.t > 1.6 && h.t < 6.6 && h.beam))
+  assert.deepEqual(record(pilot, other).events, r.events)
+  assert.equal(record(pilot, { ...other, ecmResist: 0 }).events.some(e => e.kind === 'jammed'), false)
+})
+
+test('destroyed EWAR drones stop projecting, and drone control range gates launch', () => {
+  const web = flight({ kind: 'web', strength: -50 })
+  const bomber = { ...craft(200, 0.1), weapons: [pulse()] }
+  const r = record(ship({ weapons: [web] }), bomber, 3000, {}, { behavior: 'flee', speed: 200 })
+  assert.ok(r.events.some(e => e.kind === 'droneLost'))
+  close(r.series.at(-1).b.v, 200)
+  assert.equal(r.series.at(-1).a.droneEffects[0], null)
+  const bay = record(ship({ weapons: [web], droneControlRange: 2000 }), ship())
+  assert.equal(bay.events.some(e => e.kind === 'droneEwar'), false)
+})
+
+test('SD preserves progress when scan resolution changes during a lock', () => {
+  const sd = flight({ kind: 'damp', bonuses: { scanResolution: -50 } }, { count: 1 })
+  const target = ship({ lock: { range: 10000, scanResolution: 200 } })
+  const r = record(ship({ weapons: [sd] }), target)
+  const arrival = r.events.find(e => e.kind === 'droneEwar').t
+  const expected = arrival + (lockTime(200, 100) - arrival) * 2
+  close(r.events.find(e => e.kind === 'locked' && e.side === 'b').t, Math.ceil(expected / 0.2) * 0.2)
+})

@@ -1,4 +1,4 @@
-import type { FitSpec, FitStats, LayerStats, ModuleResult, SkillSource, Slot, WeaponStats, TacticalModule } from '../../shared/fit'
+import type { DroneEffect, FitSpec, FitStats, LayerStats, ModuleResult, SkillSource, Slot, WeaponStats, TacticalModule } from '../../shared/fit'
 import { ecmJamChance, neutBite } from '../../shared/projectedRules.ts'
 import { EWAR_BONUS, projectedFromFit, projectedValue } from './projected'
 import { burstBuffs, burstBuffsOfFit } from './fleet'
@@ -270,9 +270,9 @@ export function calculate(db: SdeDb, spec: FitSpec, skills: SkillSource, extraSh
   moduleResults.forEach((r) => r.problems.forEach((p) => problems.push(`${db.types[spec.modules[r.index].typeId]?.n[0]}: ${p}`)))
 
   // ---------- Defense ----------
-  const layer = (hpAttr: number, resonances: readonly number[]): LayerStats => {
-    const hp = a(ship, hpAttr)
-    const r = resonances.map((x) => a(ship, x)) as [number, number, number, number]
+  const layer = (hpAttr: number, resonances: readonly number[], entity = ship): LayerStats => {
+    const hp = a(entity, hpAttr)
+    const r = resonances.map((x) => a(entity, x)) as [number, number, number, number]
     const avg = r.reduce((s, x) => s + x, 0) / 4
     return { hp, resist: r.map((x) => 1 - x) as LayerStats['resist'], ehp: avg > 0 ? hp / avg : hp }
   }
@@ -487,14 +487,24 @@ export function calculate(db: SdeDb, spec: FitSpec, skills: SkillSource, extraSh
       })
     }
   }
+  const supportDrones: WeaponStats[] = []
   for (const d of dogma.drones) {
     if (!d.active) continue
-    const cycle = a(d, A.speed) / 1000
+    const effect = droneEffect(dogma, d)
+    const cycle = effect?.kind === 'ecm' ? a(d, 929) / 1000 : effect?.kind === 'neut' ? effect.cycle : a(d, effect ? 73 : A.speed) / 1000
     const mult = a(d, A.damageMultiplier)
     const damage = dmgAttrs.map((x) => a(d, x) * mult * (d.active ?? 0)) as WeaponStats['damage']
     const volley = damage.reduce((s, x) => s + x, 0)
-    if (!cycle || !volley) continue
-    weapons.push({
+    if (!cycle || (!volley && !effect)) continue
+    const list = effect ? supportDrones : weapons
+    list.push({
+      drone: {
+        shield: layer(A.shieldCapacity, RESONANCE.shield, d),
+        armor: layer(A.armorHP, RESONANCE.armor, d),
+        hull: layer(A.hp, RESONANCE.hull, d),
+        shieldRechargeSec: a(d, A.shieldRechargeRate) / 1000,
+        orbit: a(d, 416), cruise: a(d, 508), effect
+      },
       moduleIndex: d.index!,
       typeId: d.typeId,
       kind: 'drone',
@@ -557,11 +567,15 @@ export function calculate(db: SdeDb, spec: FitSpec, skills: SkillSource, extraSh
       adc,
       neutResist: a(ship, ATTR_NEUT_RESIST) || 1,
       disruptResist: a(ship, ATTR_DISRUPT_RESIST) || 1,
+      ecmResist: a(ship, ATTR_ECM_RESIST) || 1,
+      webResist: a(ship, ATTR_WEB_RESIST) || 1,
+      paintResist: a(ship, ATTR_PAINT_RESIST) || 1,
       dampResist: a(ship, ATTR_DAMP_RESIST) || 1
     },
     capacitor: { capacity, rechargeSec, usePerSecond: usePerSecond + neutPerSec, ...capacitor, onCharges: moduleResults.some((r) => r.capPerSecond < 0) },
     offense: {
       weapons,
+      supportDrones,
       totalDps: weapons.reduce((s, w) => s + w.dps, 0),
       totalDpsReload: weapons.reduce((s, w) => s + w.dpsReload, 0),
       totalVolley: weapons.reduce((s, w) => s + w.volley, 0),
@@ -612,6 +626,23 @@ const defaultEffectName = (dogma: Dogma, m: Item): string | undefined => dogma.d
 
 /** speedFactor, signatureRadiusBonus, maxRange, warpScrambleStrength, falloffEffectiveness */
 const TA = { speedFactor: 20, sigBonus: 554, range: 54, scramStrength: 105, falloffEff: 2044, neutAmount: 97, nosAmount: 90, neutSigRes: 2451, nosOverride: 1945 }
+
+/** Drone entity effects use different timing/range attributes from fitted modules. */
+function droneEffect(dogma: Dogma, drone: Item): DroneEffect | undefined {
+  const a = (attr: number) => dogma.attr(drone, attr)
+  const reach = { range: a(54), falloff: a(2044) }
+  for (const id of drone.effects) {
+    switch (id) {
+      case 6690: return { kind: 'web', strength: a(20), ...reach }
+      case 6691: return { kind: 'neut', amount: a(97), cycle: a(942) / 1000, range: a(98), falloff: a(2044) }
+      case 6692: return { kind: 'paint', strength: a(554), ...reach }
+      case 6693: return { kind: 'damp', bonuses: { lockRange: a(309), scanResolution: a(566) }, ...reach }
+      case 6694: return { kind: 'td', bonuses: { range: a(351), falloff: a(349), tracking: a(767) }, ...reach }
+      // ECM drones have identical strength against all four sensor types.
+      case 6695: return { kind: 'ecm', strength: a(238), range: a(936), falloff: a(953), jamSec: a(2822) / 1000 }
+    }
+  }
+}
 
 function tacticalOf(dogma: Dogma, m: Item): TacticalModule | undefined {
   const a = (id: number) => dogma.attr(m, id)

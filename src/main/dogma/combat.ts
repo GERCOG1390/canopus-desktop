@@ -59,7 +59,7 @@ function sideInfo(side: Side, st: SideState): CombatSideInfo {
     speed: st.speed,
     signature: st.signature,
     prop: side.prop && { kind: side.prop.kind, typeId: side.prop.typeId, on: st.propOn, blocked: st.blocked },
-    hasEwar: side.ewar.some((m) => m.t.kind !== 'point'),
+    hasEwar: !!st.stats.offense.supportDrones?.length || side.ewar.some((m) => m.t.kind !== 'point'),
     heatable: side.heatable().length,
     fittedHot: side.fittedHot,
     effects: st.effects,
@@ -332,7 +332,7 @@ function combatant(side: Side, propWanted: boolean): Combatant {
     const r = base.modules.find((m) => m.index === index)
     return r ? r.capPerSecond * r.cycle : 0
   }
-  const weapons = base.offense.weapons.map((w) => (w.kind === 'drone' ? w : { ...w, need: need(w.moduleIndex) }))
+  const weapons = [...base.offense.weapons, ...(base.offense.supportDrones ?? [])].map((w) => (w.kind === 'drone' ? w : { ...w, need: need(w.moduleIndex) }))
   const taken = new Set([...base.offense.weapons.filter((w) => w.kind !== 'drone').map((w) => w.moduleIndex), ...d.repairers.map((r) => r.index)])
   const motion = (s: FitStats) => ({ maxVelocity: s.navigation.maxVelocity, signature: s.navigation.signatureRadius, alignSec: s.navigation.alignSec })
   const modules = base.modules
@@ -352,6 +352,10 @@ function combatant(side: Side, propWanted: boolean): Combatant {
     armor: d.armor,
     hull: d.hull,
     shieldRechargeSec: d.shieldRechargeSec,
+    sensorStrength: base.targeting.sensorStrength,
+    ecmResist: d.ecmResist,
+    webResist: d.webResist,
+    paintResist: d.paintResist,
     neutResist: d.neutResist,
     disruptResist: d.disruptResist,
     dampResist: d.dampResist,

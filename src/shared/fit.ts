@@ -87,7 +87,22 @@ export interface LayerStats {
   ehp: number
 }
 
+export type DroneEffect =
+  | Extract<TacticalModule, { kind: 'web' | 'paint' | 'td' | 'damp' | 'neut' | 'nos' }>
+  | { kind: 'ecm'; strength: number; range: number; falloff: number; jamSec: number }
+
+export interface DroneProfile {
+  shield: LayerStats
+  armor: LayerStats
+  hull: LayerStats
+  shieldRechargeSec: number
+  orbit: number
+  cruise: number
+  effect?: DroneEffect
+}
+
 export interface WeaponStats {
+  drone?: DroneProfile
   moduleIndex: number
   typeId: number
   chargeTypeId?: number
@@ -208,6 +223,9 @@ export interface FitStats {
     disruptResist?: number
     /** Multiplier on incoming sensor dampening (sensorDampenerResistance), 1 = none resisted */
     dampResist?: number
+    ecmResist?: number
+    webResist?: number
+    paintResist?: number
     /** A running Reactive Armor Hardener, for the combat timeline */
     rah?: { index: number; cycle: number; shift: number; start: number[]; rest: number[]; peers: number[][] }
     /** An assault damage control fitted (not offline): whether it is switched on in these figures, how long it runs, s, the wait after, s, and its capacitor cost, GJ */
@@ -230,6 +248,8 @@ export interface FitStats {
   }
   offense: {
     weapons: WeaponStats[]
+    /** Non-damaging flights stay out of paper DPS and weapon lists. */
+    supportDrones?: WeaponStats[]
     totalDps: number
     /** With reloads (turrets and launchers; drones don't reload) */
     totalDpsReload: number

@@ -37,7 +37,7 @@ const LAYER_ICONS = { shield: 263, armor: 265, hull: 9 }
 const LAYER_NAMES = { shield: 'Щит', armor: 'Броня', hull: 'Корпус' } as const
 
 /** How the fight is computed: shown under the results. */
-const MODEL_NOTE = 'Бой считается шаг за шагом: корабли движутся с инерцией, оружие стреляет циклами и перезаряжается, дезинтеграторы раскручиваются, накопитель тратится и восстанавливается, у анцилларных ремонтников кончаются заряды, нейтрализаторы и носферату работают по накопителю. Турели: шанс попадания 0,5^((ω·40 000 / (наводка·сигнатура))² + (max(0, d − оптимал) / фоллоф)²), с учётом Wrecking-попаданий. Ракеты: min(1, S/E, (S/E·Ve/Vt)^drf). Для часовых дронов вместо 40 000 используется разрешение конкретного дрона. Reactive Armor Hardener подстраивается под урон по броне каждый цикл. Цель надо захватить: дальность и время захвата считаются, дроны уходят только в пределах контроля. Без накопителя активные хардены отключаются. Assault Damage Control включается, когда остаётся половина HP. Перегрев: нагрев стоек, урон соседним модулям и выгорание по формулам игры, средними значениями. Командные бонусы берутся из панели «Флотские бонусы». Дизрапторы наводки и наведения и сенсорные дампферы работают по скриптам, с фоллофом, штрафом за стакинг и сопротивлением цели, когда их корабль захватил цель. Шаг расчёта — 0,2 с. Ракеты и мобильные дроны догоняют движущуюся цель. Ракеты могут не успеть долететь. Для урона берутся скорость и сигнатура цели при попадании. Часовые дроны остаются на месте запуска. Не учитываются: ECM, наводка мобильных дронов (те, что поспевают за целью, бьют в полную силу). Значения средние, без случайных промахов.'
+const MODEL_NOTE = 'Бой считается шаг за шагом: корабли движутся с инерцией, оружие стреляет циклами и перезаряжается, дезинтеграторы раскручиваются, накопитель тратится и восстанавливается, у анцилларных ремонтников кончаются заряды, нейтрализаторы и носферату работают по накопителю. Турели: шанс попадания 0,5^((ω·40 000 / (наводка·сигнатура))² + (max(0, d − оптимал) / фоллоф)²), с учётом Wrecking-попаданий. Ракеты: min(1, S/E, (S/E·Ve/Vt)^drf). Для часовых дронов вместо 40 000 используется разрешение конкретного дрона. Reactive Armor Hardener подстраивается под урон по броне каждый цикл. Цель надо захватить: дальность и время захвата считаются, дроны уходят только в пределах контроля. Без накопителя активные хардены отключаются. Assault Damage Control включается, когда остаётся половина HP. Перегрев: нагрев стоек, урон соседним модулям и выгорание по формулам игры, средними значениями. Командные бонусы берутся из панели «Флотские бонусы». Дизрапторы наводки и наведения и сенсорные дампферы работают по скриптам, с фоллофом, штрафом за стакинг и сопротивлением цели, когда их корабль захватил цель. Шаг расчёта — 0,2 с. Ракеты и мобильные дроны догоняют движущуюся цель. Ракеты могут не успеть долететь. Для урона берутся скорость и сигнатура цели при попадании. Часовые дроны остаются на месте запуска. Смартбомба задевает все выпущенные дроны в радиусе импульса, включая свои. Положение дронов на орбите приблизительное. Для ECM-дронов суммируются шансы джама по циклам. Число срабатываний округляется до ближайшего целого. Не учитываются: корабельные ECM-модули, наводка мобильных дронов (те, что поспевают за целью, бьют в полную силу). Значения средние, без случайных промахов.'
 
 const n1 = (v: number) => v.toLocaleString(locale(), { maximumFractionDigits: 1 })
 const km = (m: number) => `${(m / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} км`
@@ -936,7 +936,8 @@ function TacticalMap({
               return Array.from({ length: Math.min(count, 5) }, (_, i) => {
                 const spin = ((sentry ? 0 : frame.t * 0.6) + (i / Math.min(count, 5)) * Math.PI * 2 + g) % (Math.PI * 2)
                 const ring = 40 + g * 6
-                const spread = where < 1 && !sentry ? 6 : ring
+                // Keep arriving drones visible above the target's health rings.
+                const spread = sentry ? ring : 6 + (ring - 6) * Math.max(0, 1 - Math.hypot(tx - hx, ty - hy) / 55)
                 const x = hx + Math.cos(spin) * spread
                 const y = hy + Math.sin(spin) * spread
                 // A small round marker with the drone's own icon, ringed in its side's colour.
@@ -1024,6 +1025,18 @@ function ReplayEffects({ timeline, t, ax, ay, bx, by, k, ox, oy }: {
   const impacts = trace.impacts.filter(hit => hit.t <= t + 1e-6 && t - hit.t < 0.85)
   return (
     <g pointerEvents="none">
+      {trace.pulses?.map((pulse, i) => {
+        const age = t - pulse.t
+        if (age < -1e-6 || age >= 1.2) return null
+        const radius = pulse.radius * k
+        return (
+          <g key={'pulse' + i} className={'replay-pulse replay-' + pulse.side}
+            transform={`translate(${ox + pulse.x * k} ${oy - pulse.y * k})`} opacity={1 - Math.max(0, age) / 1.2}>
+            <circle r={radius} />
+            <circle className="pulse-wave" r={radius * Math.min(1, 0.12 + age * 1.6)} />
+          </g>
+        )
+      })}
       {trace.volleys.map((v, i) => {
         const p = volleyAt(v, t, trace.dt)
         if (!p) return null
@@ -1096,16 +1109,28 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
             </span>
           )
         })}
-        {drones.map(([typeId, count, where], g) => (
-          <span
-            key={`d${g}`} data-fallback="◇"
-            className={`combat-module ${t === null ? 'ready' : where === 1 ? 'on' : 'idle'}`}
-            title={`${tn(getBasic(typeId)?.n, lang)} ×${count}${t === null ? '' : `: ${translate(where < 0 ? 'в отсеке' : where < 1 ? 'летят к цели' : 'атакуют')}`}`}
-          >
-            <img key={typeId} onError={e => { e.currentTarget.hidden = true }} src={imageUrl.typeIcon(typeId, 32)} width={24} height={24} alt="" />
-            <span className="combat-module-count">{count}</span>
-          </span>
-        ))}
+        {drones.map(([typeId, count, where], g) => {
+          const hp = f.droneHp?.[g] ?? []
+          const ewar = f.droneEffects?.[g]
+          const status = !count ? 'Уничтожены' : where < 0 ? 'в отсеке' : ewar ? DRONE_LABEL[ewar] : where < 1 ? 'летят к цели' : 'атакуют'
+          const title = [tn(getBasic(typeId)?.n, lang) + ' ×' + count, ...(t === null ? [] : [translate(status)]),
+            ...(hp.length ? ['HP ' + hp.map(v => Math.round(v * 100) + '%').join(' / ')] : [])]
+          return (
+            <span
+              key={`d${g}`} data-fallback="◇"
+              className={`combat-module ${t === null ? 'ready' : !count ? 'out' : ewar || where === 1 ? 'on' : 'idle'}`}
+              title={title.join(' · ')}
+            >
+              <img key={typeId} onError={e => { e.currentTarget.hidden = true }} src={imageUrl.typeIcon(typeId, 32)} width={24} height={24} alt="" />
+              <span className="combat-module-count">{count}</span>
+              {hp.length > 0 && <span className="drone-health">{hp.map((v, i) =>
+                <i key={i}><i style={{ width: (v * 100) + '%' }} /></i>)}</span>}
+            </span>
+          )
+        })}
+        {f.jammed && t !== null && <b className="bad small">ECM</b>}
+        {t !== null && [...new Set(f.droneEffects ?? [])].map(kind => kind &&
+          <span className="drone-active" key={kind} title={translate(DRONE_LABEL[kind])}>{DRONE_CODE[kind]}</span>)}
       </div>
     )
   }
@@ -1115,6 +1140,12 @@ function ModuleStrip({ r, fits, t }: { r: CombatResult; fits: { a: FitSpec; b: F
       {side('b')}
     </div>
   )
+}
+
+const DRONE_CODE: Record<string, string> = { web: 'SW', paint: 'TP', damp: 'SD', td: 'TD', neut: 'EV', ecm: 'EC' }
+const DRONE_LABEL: Record<string, string> = {
+  web: 'Дроны замедляют цель', paint: 'Дроны подсвечивают цель', damp: 'Дроны подавляют сенсоры',
+  td: 'Дроны мешают наводке турелей', neut: 'Дроны нейтрализуют накопитель', ecm: 'Дроны пытаются сорвать захват'
 }
 
 const MODULE_STATE = { on: 'работает', hot: 'работает с перегревом', out: 'выгорел', idle: 'не работает' } as const
@@ -1237,7 +1268,7 @@ function ReplayStage({ r, base, fits, sc, set, maxSpeed }: {
               title={current.map(e => translate(e.side === 'a' ? 'Вы' : 'Противник') + ' · ' + translate(EVENT_TEXT[e.kind])).join(' / ')}>
               <time>{clock(latest.t)}</time>
               <b className={latest.side === 'a' ? 'legend-a' : 'legend-b'}>{latest.side === 'a' ? 'Вы' : 'Противник'}</b>
-              <span>{EVENT_TEXT[latest.kind]}</span>
+              <span>{translate(EVENT_TEXT[latest.kind])}{latest.count && ` ×${latest.count}`}</span>
               {current.length > 1 && <strong>{'+' + (current.length - 1)}</strong>}
             </button>}
           </div>
@@ -1351,7 +1382,7 @@ function Tactics({ info, ewar, onProp, onEwar, own }: { info: CombatSideInfo; ew
       {info.hasEwar && (
         <label className="check">
           <input type="checkbox" checked={ewar} onChange={(e) => onEwar(e.target.checked)} />
-          {`${own} сетки, подсветка, скрамблеры, нейты, дизрапторы и демпферы включены`}
+          {own === 'Ваши' ? 'Ваши модули и дроны РЭБ' : 'Модули и дроны РЭБ противника'}
         </label>
       )}
       {info.effects.length > 0 && (
@@ -2057,6 +2088,10 @@ function FleetBoosts({ fit, onChange, note, onReset }: { fit: FitSpec; onChange:
 }
 
 const EVENT_TEXT: Record<TimelineEvent['kind'], string> = {
+  droneLost: 'Потеря дронов',
+  droneEwar: 'Дроны применили РЭБ',
+  jammed: 'ECM-дроны сорвали захват',
+  jamEnd: 'Действие ECM закончилось',
   shieldDown: 'Щит пробит',
   armorDown: 'Броня пробита',
   dead: 'Уничтожен',
@@ -2483,10 +2518,13 @@ const CHART_PAD = { l: 96, r: 16 }
 const laneX = (t: number, span: number) => `${((CHART_PAD.l + (t / span) * (CHART_W - CHART_PAD.l - CHART_PAD.r)) / CHART_W) * 100}%`
 
 /** The events worth a mark on the lane; the rest are in the log. */
-const LANE_EVENTS = new Set<TimelineEvent['kind']>(['locked', 'shieldDown', 'armorDown', 'dead', 'burnout', 'heatOff', 'capEmpty', 'propBlocked', 'adcOn', 'lostRange'])
+const LANE_EVENTS = new Set<TimelineEvent['kind']>(['locked', 'shieldDown', 'armorDown', 'dead', 'burnout', 'heatOff', 'capEmpty', 'propBlocked', 'adcOn', 'lostRange', 'droneLost', 'droneEwar', 'jammed'])
 
 /** What a mark on the lane means, short, for the legend under it. */
 const LANE_SHORT: Partial<Record<TimelineEvent['kind'], string>> = {
+  droneLost: 'Потеря дронов',
+  droneEwar: 'Дроны применили РЭБ',
+  jammed: 'ECM',
   locked: 'цель захвачена',
   shieldDown: 'щит пробит',
   armorDown: 'броня пробита',
@@ -2646,7 +2684,13 @@ function TargetGraph({ r, pilot, distance }: { r: CombatResult; pilot: CombatPil
   )
 }
 
-/** Every event of the fight in a list, folded away: the lane above shows the important ones. */
+function DroneEvent({ e }: { e: TimelineEvent }) {
+  const lang = useLang()
+  const basic = useTypeBasic(e.droneType ?? 0)
+  if (e.droneType) return <> · {tn(basic?.n, lang) || e.droneType} ×{e.count}</>
+  return e.chance !== undefined ? <> · {translate('Шанс джама')} {n1(e.chance * 100)}%</> : null
+}
+
 /** Full screen: what has happened so far, newest on top, over the map; a click jumps the replay there. */
 function FightOverlay({ r, fits, t, onSeek }: { r: CombatResult; fits: { a: FitSpec; b: FitSpec }; t: number | null; onSeek: (t: number) => void }) {
   const now = t ?? 0
@@ -2669,6 +2713,7 @@ function FightOverlay({ r, fits, t, onSeek }: { r: CombatResult; fits: { a: FitS
               <li key={`${e.t}${e.side}${e.kind}${i}`} className={i === 0 ? 'latest' : ''} onClick={() => onSeek(e.t)}>
                 <span className="muted">{clock(e.t)}</span> <span className={e.side === 'a' ? 'legend-a' : 'legend-b'}>{e.side === 'a' ? translate('Вы') : translate('Противник')}</span>{' '}
                 {translate(EVENT_TEXT[e.kind])}
+                {(e.droneType || e.chance !== undefined) && <DroneEvent e={e} />}
                 {e.kind === 'burnout' && e.index !== undefined && <ModuleName fit={e.side === 'a' ? fits.a : fits.b} index={e.index} />}
               </li>
             ))}
@@ -2678,6 +2723,7 @@ function FightOverlay({ r, fits, t, onSeek }: { r: CombatResult; fits: { a: FitS
   )
 }
 
+/** Every event of the fight in a list, folded away: the lane above shows the important ones. */
 function FightLog({ r, fits, onSeek }: { r: CombatResult; fits: { a: FitSpec; b: FitSpec }; onSeek: (t: number) => void }) {
   const tl = r.timeline
   if (!tl.events.length && !tl.a.armorResist && !tl.b.armorResist) return null
@@ -2694,6 +2740,7 @@ function FightLog({ r, fits, onSeek }: { r: CombatResult; fits: { a: FitSpec; b:
               <td className={e.side === 'a' ? 'legend-a' : 'legend-b'}>{e.side === 'a' ? 'Вы' : 'Противник'}</td>
               <td>
                 {EVENT_TEXT[e.kind]}
+                {(e.droneType || e.chance !== undefined) && <DroneEvent e={e} />}
                 {e.kind === 'burnout' && e.index !== undefined && <ModuleName fit={e.side === 'a' ? fits.a : fits.b} index={e.index} />}
               </td>
             </tr>
@@ -3028,11 +3075,14 @@ function DronePanel({ fit, onDrone, note, onReset }: { fit: FitSpec; onDrone: (i
       const drones = [...catalog.values()].filter((t) => t.slot === 'drone')
       const own = [...new Set(fit.drones.map((d) => d.typeId))]
       const groupOf = new Map(own.map((id) => [id, catalog.get(id)?.g]))
-      const pool = drones.filter((t) => [...groupOf.values()].includes(t.g)).map((t) => t.id)
+      // Allow combat, EWAR, web and neutralizer drone swaps at equal bandwidth.
+      const family = (g?: number) => g && [100, 544, 639, 641].includes(g) ? 100 : g
+      const families = new Set([...groupOf.values()].map(family))
+      const pool = drones.filter(t => families.has(family(t.g))).map(t => t.id)
       // droneBandwidthUsed: light 5, medium 10, heavy and sentries 25.
       const bw = await window.api.sde.dogmaAttrs([...new Set([...pool, ...own])], [1272])
       const out: Record<number, number[]> = {}
-      for (const id of own) out[id] = pool.filter((p) => catalog.get(p)?.g === groupOf.get(id) && bw[p]?.[1272] === bw[id]?.[1272])
+      for (const id of own) out[id] = pool.filter((p) => family(catalog.get(p)?.g) === family(groupOf.get(id)) && !!bw[id]?.[1272] && bw[p]?.[1272] === bw[id]?.[1272])
       if (live) setAlts(out)
     })()
     return () => {

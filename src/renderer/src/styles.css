@@ -5287,6 +5287,16 @@ tr:hover button.row-action:disabled {
 .combat-map .ship-b .ship-silhouette { fill: var(--side-b); }
 .replay-a { --pilot: var(--accent); }
 .replay-b { --pilot: var(--side-b); }
+.replay-pulse circle {
+  stroke: var(--pilot);
+  stroke-width: 1.8;
+  fill: color-mix(in srgb, var(--pilot) 15%, transparent);
+}
+.replay-pulse .pulse-wave { stroke-width: 4; fill: none; }
+.drone-health { position: absolute; display: flex; gap: 1px; inset: auto 0 -4px; }
+.drone-health > i { flex: 1; height: 3px; background: var(--bad-fill); }
+.drone-health i i { display: block; height: 100%; background: var(--good); }
+.drone-active { color: var(--accent-text); font-weight: 600; font-size: 11px; }
 .flight path { fill: var(--pilot); }
 .flight circle { fill: var(--text); stroke: var(--pilot); stroke-width: 1.5; }
 .flight text, .replay-hit text {

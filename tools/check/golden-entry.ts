@@ -214,6 +214,48 @@ assert.equal(cruor[0]?.nosOverride, true)
 assert.equal(rifter[0]?.nosOverride, false)
 assert.deepEqual(capital.map(t => [t.kind, t.sigRes]), [['neut', 8000], ['nos', 8000]])
 
+// Real entity effects, per-drone defenses, and a pulse that can hit a flight but not its owner.
+const droneCases = parseEft(`[Dominix, Pulses]
+Large EMP Smartbomb II
+Large EMP Smartbomb II
+Large EMP Smartbomb II
+Large EMP Smartbomb II
+[Tristan, Flight]
+Hobgoblin II x5
+[Vexor, Control]
+Warrior SW-300 x1
+Warrior TP-300 x1
+Acolyte TD-300 x1
+Hobgoblin SD-300 x1
+Acolyte EV-300 x1
+[Tristan, Jammers]
+Hornet EC-300 x5
+[Rifter, Target]
+125mm Gatling AutoCannon II, Republic Fleet EMP S`, db)
+assert.deepEqual(droneCases.unknown, [])
+const [pulses, flight, control, jammers, victim] = droneCases.fits.map(fit => {
+  const skills = { mode: 'all5' as const }
+  const stats = calculate(db, fit, skills)
+  assert.deepEqual(stats.problems, [])
+  return { fit, skills, stats }
+})
+assert.deepEqual(control.stats.offense.supportDrones?.map(w => w.drone?.effect?.kind), ['web','paint','td','damp','neut'])
+assert.equal(control.stats.offense.totalDps, 0)
+const ecmFlight = jammers.stats.offense.supportDrones?.[0]
+assert.equal(ecmFlight?.cycle, 20)
+assert.equal(ecmFlight?.drone?.effect?.kind, 'ecm')
+assert.ok((flight.stats.offense.weapons[0].drone?.hull.hp ?? 0) > 0)
+const stand = { distance: 15000, headingA: 0, headingB: 0, speedA: 0, speedB: 0, behaviorA: 'stop' as const, behaviorB: 'stop' as const }
+const pulseFight = simulate(pulses, flight, stand)
+assert.equal(pulseFight.timeline.a.dealt, 0)
+assert.ok(pulseFight.timeline.trace?.pulses.length)
+assert.equal(pulseFight.timeline.events.filter(e => e.kind === 'droneLost').reduce((n, e) => n + (e.count ?? 0), 0), 5)
+const controlFight = simulate(control, victim, stand)
+assert.equal(controlFight.timeline.events.filter(e => e.kind === 'droneEwar').length, 5)
+assert.ok(controlFight.a.hasEwar)
+const jamFight = simulate(jammers, victim, { ...stand, distance: 2000 })
+assert.ok(jamFight.timeline.events.some(e => e.kind === 'jammed' && e.side === 'b'))
+
 const gardes = calculate(db, byFit.get('Golden sentries')!, { mode: 'all5' }).offense.weapons
 assert.equal(gardes.find(w => w.kind === 'drone' && (w.speed ?? 0) < 1)?.optimalSigRadius, 400)
 

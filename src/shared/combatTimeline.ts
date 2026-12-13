@@ -5,12 +5,12 @@
 // Overheating (heat.ts): racks heat up and cool down, overheated cycles deal heat damage to their rack, and a module
 // that burns out stops. Command bursts come in through the fits' own stats.
 //
-// Not modelled: ECM, the tracking of mobile drones (those that keep up land in full), and what a burnt-out passive
+// Not modelled: fitted ECM modules, the tracking of mobile drones (those that keep up land in full), and what a burnt-out passive
 // module (a damage control, a heat sink) took with it.
 
 import type { LayerStats, TacticalModule, WeaponStats } from './fit'
 import type { ReplayTrace, Volley } from './combatReplay'
-import { neutBite } from './projectedRules.ts'
+import { ecmJamChance, neutBite } from './projectedRules.ts'
 import { HeatState, type HeatPolicy, type HeatSpec } from './heat.ts'
 
 // ---------- One shot at one moment: the game's formulas ----------
@@ -97,6 +97,8 @@ export function ewarEfficiency(d: number, range: number, falloff: number): numbe
 
 /** A module working on the other ship. */
 export interface Tactical {
+  /** A deployed drone projects from its own location. */
+  distance?: number
   typeId: number
   t: TacticalModule
 }
@@ -110,7 +112,7 @@ export function stackedMultiplier(mods: Tactical[], kind: 'web' | 'paint', d: nu
     .filter((m) => m.t.kind === kind)
     .map((m) => {
       const t = m.t as Falloff
-      return t.strength * ewarEfficiency(d, t.range, t.falloff)
+      return t.strength * ewarEfficiency(m.distance ?? d, t.range, t.falloff)
     })
     .sort((a, b) => Math.abs(b) - Math.abs(a))
   return values.reduce((mult, v, i) => mult * (1 + (v * stackingPenalty(i)) / 100), 1)
@@ -129,7 +131,7 @@ function bonusMultiplier(mods: Tactical[], kind: Scripted['kind'], key: string, 
     .filter((m) => m.t.kind === kind)
     .map((m) => {
       const t = m.t as Scripted
-      return ((t.bonuses as Record<string, number>)[key] ?? 0) * ewarEfficiency(d, t.range, t.falloff) * resist
+      return ((t.bonuses as Record<string, number>)[key] ?? 0) * ewarEfficiency(m.distance ?? d, t.range, t.falloff) * resist
     })
     .filter((v) => Math.abs(v) > 1e-9)
     .sort((a, b) => Math.abs(b) - Math.abs(a))
@@ -267,6 +269,10 @@ export interface Combatant {
   shieldRechargeSec: number
   /** Multiplier on incoming neuts, 1 = none resisted */
   neutResist: number
+  sensorStrength?: number
+  ecmResist?: number
+  webResist?: number
+  paintResist?: number
   /** Multiplier on incoming tracking and guidance disruption, 1 = none resisted */
   disruptResist?: number
   /** Multiplier on incoming sensor dampening, 1 = none resisted */
@@ -311,7 +317,10 @@ export interface Combatant {
 export type TimelineEvent = {
   t: number
   side: 'a' | 'b'
-  kind: 'shieldDown' | 'armorDown' | 'dead' | 'capEmpty' | 'reload' | 'repReload' | 'propBlocked' | 'lostRange' | 'backInRange' | 'adcOn' | 'locked' | 'lockLost' | 'capBoosterReload' | 'burnout' | 'heatOff'
+  kind: 'shieldDown' | 'armorDown' | 'dead' | 'capEmpty' | 'reload' | 'repReload' | 'propBlocked' | 'lostRange' | 'backInRange' | 'adcOn' | 'locked' | 'lockLost' | 'capBoosterReload' | 'burnout' | 'heatOff' | 'droneLost' | 'droneEwar' | 'jammed' | 'jamEnd'
+  droneType?: number
+  count?: number
+  chance?: number
   /** The module (fit index) a burnout is about */
   index?: number
 }
@@ -347,6 +356,10 @@ export interface SidePoint {
   /** Drone groups: type, count, where they are (−1 in the bay, 0–1 on the way, 1 at the target), sentry (1) */
   dr?: [number, number, number, number][]
   dronePos?: (Vec | null)[]
+  /** Individual remaining HP fractions, zero for a lost drone. */
+  droneHp?: number[][]
+  droneEffects?: (string | null)[]
+  jammed?: boolean
 }
 
 export interface SideOutcome {
@@ -417,7 +430,19 @@ function pursue(pos: Vec, target: Vec, travel: number): number {
   return gap - travel
 }
 
+interface DroneMember {
+  shield: number
+  armor: number
+  hull: number
+  pos: Vec
+  phase: number
+}
+
 interface WeaponState {
+  members?: DroneMember[]
+  arrivedAt?: number
+  projecting?: boolean
+  effectNext?: number
   w: Combatant['weapons'][number]
   next: number
   shots: number
@@ -449,6 +474,7 @@ interface State {
   rah?: { vector: number[]; running: boolean; damage: number[] }
   /** When the lock on the other ship is done; null while there is none */
   lockAt: number | null
+  lockScan?: number
   locked: boolean
   /** Inside targeting range last step */
   lockInRange: boolean | null
@@ -466,6 +492,9 @@ interface State {
   hull: number
   cap: number
   weapons: WeaponState[]
+  flights: WeaponState[]
+  jamUntil: number
+  jamCredit: number
   reps: RepState[]
   mods: ModState[]
   propNext: number
@@ -493,6 +522,7 @@ const empty = (): SideOutcome => ({ shieldDown: null, armorDown: null, dead: nul
 
 function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec): State {
   const rad = (o.heading * Math.PI) / 180
+  const weapons: WeaponState[] = c.weapons.map(w => ({ w, next: 0, shots: w.shots ?? 0, spool: 0, progress: -1 }))
   // 0° is along the line, away from "you": towards the opponent for you, away from you for them.
   const freeDir = { x: Math.cos(rad), y: Math.sin(rad) }
   return {
@@ -516,13 +546,10 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec): State {
     armor: c.armor.hp,
     hull: c.hull.hp,
     cap: c.capacity,
-    weapons: c.weapons.map((w) => ({
-      w,
-      next: 0,
-      shots: w.shots ?? 0,
-      spool: 0,
-      progress: -1
-    })),
+    weapons,
+    flights: weapons.filter(ws => ws.w.kind === 'drone'),
+    jamUntil: 0,
+    jamCredit: 0.5,
     reps: c.repairers.map((r) => ({ r, next: 0, shots: r.shots ?? 0, pending: null })),
     mods: c.modules.map((m) => ({ ...m, next: 0, on: true, left: m.shots ?? 0, tactical: c.tactical.find((t) => t.index === m.index) })),
     propNext: 0,
@@ -644,12 +671,57 @@ export function applyDamage(s: { shield: number; armor: number; hull: number }, 
   return dealt
 }
 
+function launchDrones(ws: WeaponState, pos: Vec): void {
+  ws.dronePos = { ...pos }
+  ws.progress = isSentry(ws.w) ? 1 : 0
+  const profile = ws.w.drone
+  if (!profile) return
+  const count = ws.w.count
+  ws.members = Array.from({ length: count }, (_, i) => ({
+    shield: profile.shield.hp, armor: profile.armor.hp, hull: profile.hull.hp,
+    pos: { ...pos }, phase: (2 * Math.PI * i) / count
+  }))
+}
+
+function survivors(ws: WeaponState): number {
+  return ws.members ? ws.members.reduce((n, m) => n + Number(m.hull > 0), 0) : ws.w.count ?? 1
+}
+
+/** Group pursuit matches the damage model. Individual offsets grow to the SDE orbit radius
+ * on arrival, so a pulse near the edge of that orbit can hit only part of the flight. */
+function moveFlight(ws: WeaponState, target: Vec, d: number, t: number): void {
+  const anchor = ws.dronePos
+  if (!anchor || !survivors(ws)) return
+  const mobile = !isSentry(ws.w)
+  if (mobile) {
+    const left = pursue(anchor, target, (ws.w.speed ?? 0) * DT)
+    ws.progress = left === 0 ? 1 : 1 - left / Math.max(left, d)
+    if (left === 0) ws.arrivedAt ??= t
+    else ws.arrivedAt = undefined
+  }
+  const profile = ws.w.drone
+  if (!profile || !ws.members) return
+  const elapsed = ws.arrivedAt === undefined ? 0 : t - ws.arrivedAt
+  const radius = Math.min(profile.orbit, elapsed * profile.cruise)
+  for (const m of ws.members) {
+    if (m.hull <= 0) continue
+    if (m.shield < profile.shield.hp) m.shield = recharge(m.shield, profile.shield.hp, profile.shieldRechargeSec, DT)
+    if (!mobile) continue
+    const angle = m.phase + elapsed * profile.cruise / Math.max(profile.orbit, 1)
+    m.pos.x = anchor.x + radius * Math.cos(angle)
+    m.pos.y = anchor.y + radius * Math.sin(angle)
+  }
+}
+
+const separation = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y)
+const inPulse = (m: DroneMember, origin: Vec, radius: number) => m.hull > 0 && separation(m.pos, origin) <= radius
+
 /** Most of a fight is decided by the opponent's guns not reaching: worth asking what if it simply came closer. */
 export const dependsOnStayingAway = (tl: Pick<Timeline, 'winner'> & { b: Pick<SideOutcome, 'idle'> }): boolean => (tl.winner === 'a' || tl.winner === null) && tl.b.idle >= 0.3
 
 export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: Orders, distance: number, recordReplay = false): Timeline {
   // Only the visible fight needs paths. Batch comparisons and advice omit the recording.
-  const trace: ReplayTrace | undefined = recordReplay ? { dt: DT, volleys: [], impacts: [] } : undefined
+  const trace: ReplayTrace | undefined = recordReplay ? { dt: DT, volleys: [], pulses: [], impacts: [] } : undefined
   const A = start('a', a, orderA, { x: 0, y: 0 })
   const B = start('b', b, orderB, { x: Math.max(distance, 1), y: 0 })
   const events: TimelineEvent[] = []
@@ -731,8 +803,62 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
     }
     const gap = { x: B.pos.x - A.pos.x, y: B.pos.y - A.pos.y }
     const d = Math.max(length(gap), 1)
-    // Both pilots see the same pre-command lock state.
-    const effects = { a: incoming(A), b: incoming(B) }
+    const transfers: { me: State; them: State; amount: number; conditional: boolean; nos: boolean }[] = []
+    const pulses: { owner: State; w: WeaponStats }[] = []
+    const projected: Record<'a' | 'b', Tactical[]> = { a: [], b: [] }
+    // Already dispatched drones keep operating even when their owner's lock drops.
+    for (const [me, them] of pairs) {
+      const jammers: number[] = []
+      let jamSec = 0
+      for (const ws of me.flights) {
+        moveFlight(ws, them.pos, d, t)
+        const effect = ws.w.drone?.effect
+        if (!effect || !me.o.useEwar || !ws.members) continue
+        const due = t + 1e-9 >= (ws.effectNext ?? 0)
+        let active = 0
+        for (const member of ws.members) {
+          if (member.hull <= 0) continue
+          const distance = separation(member.pos, them.pos)
+          const efficiency = ewarEfficiency(distance, effect.range, effect.falloff)
+          if (efficiency <= 0.001) continue
+          active++
+          if (effect.kind === 'ecm') {
+            if (due) {
+              jammers.push(effect.strength * efficiency)
+              jamSec = Math.max(jamSec, effect.jamSec)
+            }
+          } else if (effect.kind === 'neut') {
+            if (due) transfers.push({ me, them, amount: effect.amount * efficiency * them.c.neutResist, conditional: false, nos: false })
+          } else {
+            const tactical = effect.kind === 'web' || effect.kind === 'paint'
+              ? { ...effect, strength: effect.strength * ((effect.kind === 'web' ? them.c.webResist : them.c.paintResist) ?? 1) }
+              : effect
+            projected[me.key].push({ typeId: ws.w.typeId, t: tactical, distance })
+          }
+        }
+        if (active && due) ws.effectNext = t + ws.w.cycle
+        if (active && !ws.projecting) events.push({ t, side: me.key, kind: 'droneEwar', droneType: ws.w.typeId, count: active })
+        ws.projecting = active > 0
+      }
+      if (them.jamUntil && t + 1e-9 >= them.jamUntil) {
+        them.jamUntil = 0
+        log(t, them, 'jamEnd')
+      }
+      if (jammers.length && (them.c.sensorStrength ?? 0) > 0) {
+        // Deterministic expected count, rounded to the nearest jam over successive attempts.
+        const chance = ecmJamChance(jammers, them.c.ecmResist ?? 1, them.c.sensorStrength!)
+        them.jamCredit += chance
+        if (them.jamCredit >= 1) {
+          them.jamCredit -= 1
+          them.jamUntil = Math.max(them.jamUntil, t + jamSec)
+          them.locked = false
+          them.lockAt = null
+          events.push({ t, side: them.key, kind: 'jammed', chance })
+        }
+      }
+    }
+    // Both pilots see the same pre-command lock state. Stack drone and module effects together.
+    const effects = { a: incoming(A).concat(projected.a), b: incoming(B).concat(projected.b) }
 
     // ----- What each ship can do under the other's modules, and how it moves.
     for (const [me, them] of pairs) {
@@ -766,6 +892,40 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
 
     const signature = (target: State, source: State) =>
       target.o.sig ?? (target.motion ?? target.c.off).signature * stackedMultiplier(effects[source.key], 'paint', d)
+
+    for (const [me, them] of pairs) {
+      // A target has to be inside targeting range, and the lock takes its time; losing the range loses the lock.
+      // The other ship's sensor dampeners shorten the range and slow the lock.
+      const lock = dampened(me.c.lock, effects[them.key], d, me.c.dampResist ?? 1)
+      const inLockRange = !lock || d <= lock.range
+      if (me.jamUntil > t) continue
+      if (!lock) me.locked = true
+      if (lock) {
+        if (!inLockRange) {
+          if (me.lockInRange !== false) log(t, me, 'lockLost')
+          me.lockAt = null
+          me.locked = false
+        } else {
+          // A damp arriving or disappearing during acquisition changes only the remaining work.
+          if (me.lockAt === null) {
+            me.lockAt = t + lockTime(lock.scanResolution, signature(them, me))
+          } else if (!me.locked && me.lockScan && lock.scanResolution > 0 && me.lockScan !== lock.scanResolution) {
+            me.lockAt = t + Math.max(0, me.lockAt - t) * me.lockScan / lock.scanResolution
+          }
+          me.lockScan = lock.scanResolution
+          if (!me.locked && t + 1e-9 >= me.lockAt) {
+            me.locked = true
+            log(t, me, 'locked')
+          }
+        }
+        me.lockInRange = inLockRange
+      }
+      if (me.locked && (me.c.droneControlRange === undefined || d <= me.c.droneControlRange)) {
+        for (const ws of me.flights) {
+          if (!ws.dronePos && (!ws.w.drone?.effect || me.o.useEwar)) launchDrones(ws, me.pos)
+        }
+      }
+    }
 
     // ----- Fire. Both ships shoot in the same instant; the damage lands together afterwards.
     const beams = { a: false, b: false }
@@ -801,24 +961,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           return false
         })
       }
-      // A target has to be inside targeting range, and the lock takes its time; losing the range loses the lock.
-      // The other ship's sensor dampeners shorten the range and slow the lock.
-      const lock = dampened(me.c.lock, effects[them.key], d, me.c.dampResist ?? 1)
-      const inLockRange = !lock || d <= lock.range
-      if (lock) {
-        if (!inLockRange) {
-          if (me.lockInRange !== false) log(t, me, 'lockLost')
-          me.lockAt = null
-          me.locked = false
-        } else {
-          me.lockAt ??= t + lockTime(lock.scanResolution, geo.targetSig)
-          if (!me.locked && t + 1e-9 >= me.lockAt) {
-            me.locked = true
-            log(t, me, 'locked')
-          }
-        }
-        me.lockInRange = inLockRange
-      }
+      const inLockRange = me.lockInRange !== false
       // The other ship's tracking and guidance disruptors on my weapons.
       const disruptors = effects[them.key]
       const inControl = me.c.droneControlRange === undefined || d <= me.c.droneControlRange
@@ -833,29 +976,29 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           continue
         }
         const w = disrupted(weaponNow(me, ws.w), disruptors, d, me.c.disruptResist ?? 1)
-        // Drones are ordered once, with a lock and inside control range; after that they keep at it by themselves.
-        let shot = geo
-        if (drone && !ws.dronePos && me.locked && inControl) {
-          ws.dronePos = { ...me.pos }
-          ws.progress = isSentry(w) ? 1 : 0
-        } else if (ws.dronePos && !isSentry(w)) {
-          const left = pursue(ws.dronePos, them.pos, (w.speed ?? 0) * DT)
-          ws.progress = left === 0 ? 1 : 1 - left / Math.max(left, d)
+        if (w.drone?.effect) continue
+        const alive = drone ? survivors(ws) : 1
+        if (!alive) {
+          if (paper > 0) me.idleSum += w.dps / paper
+          continue
         }
+        let shot = geo
         if (ws.dronePos && isSentry(w)) {
           const dx = them.pos.x - ws.dronePos.x
           const dy = them.pos.y - ws.dronePos.y
           const distance = Math.max(1, Math.hypot(dx, dy))
           shot = { ...geo, distance, transversal: Math.abs(dx * them.vel.y - dy * them.vel.x) / distance }
         }
-        const unreachable = drone ? !ws.dronePos && (!inLockRange || !inControl) : !inLockRange
-        const waiting = drone ? ws.progress < 1 : !me.locked
+        const area = w.kind === 'smartbomb'
+        const droneInRange = area && them.flights.some(f => f.members?.some(m => inPulse(m, me.pos, w.optimal ?? 0)))
+        const unreachable = drone ? !ws.dronePos && (!inLockRange || !inControl) : !area && !inLockRange
+        const waiting = drone ? ws.progress < 1 : !area && !me.locked
         const factor = unreachable ? 0 : application(w, shot).factor
-        if (factor >= WORTH_FIRING) anyInReach = true
+        if (droneInRange || factor >= WORTH_FIRING) anyInReach = true
         else if (paper > 0) me.idleSum += ws.w.dps / paper
         if (waiting || t + 1e-9 < ws.next) continue
         // Out of reach: nothing is fired, and a spooled weapon loses its spool.
-        if (factor < WORTH_FIRING) {
+        if (!droneInRange && factor < WORTH_FIRING) {
           ws.spool = 0
           continue
         }
@@ -863,7 +1006,11 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           noCap(t, me)
           continue
         }
-        const boost = 1 + ws.spool
+        if (area) {
+          pulses.push({ owner: me, w })
+          trace?.pulses.push({ side: me.key, t, ...me.pos, radius: w.optimal ?? 0 })
+        }
+        const boost = (1 + ws.spool) * (drone ? alive / (w.count || 1) : 1)
         if (w.kind === 'missile' && w.missileVelocity) {
           let track: Volley | undefined
           if (trace) {
@@ -901,9 +1048,26 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       }
     }
 
+    // Apply all paid pulses together. No friendly-fire exemption for deployed drones.
+    if (pulses.length) for (const [side] of pairs) {
+      for (const ws of side.flights) {
+        if (!ws.members || !ws.w.drone) continue
+        const before = survivors(ws)
+        for (const member of ws.members) {
+          const damage = [0, 0, 0, 0]
+          for (const { owner, w } of pulses) {
+            if (inPulse(member, owner.pos, w.optimal ?? 0)) w.damage.forEach((v, i) => (damage[i] += v))
+          }
+          if (damage.some(v => v > 0)) applyDamage(member, ws.w.drone, damage)
+        }
+        const lost = before - survivors(ws)
+        if (lost) events.push({ t, kind: 'droneLost', side: side.key, droneType: ws.w.typeId, count: lost })
+        if (!survivors(ws)) ws.projecting = false
+      }
+    }
+
     // Both ships pay their own activation costs before either can be drained.
     const drains = { a: { loss: 0, gain: 0 }, b: { loss: 0, gain: 0 } }
-    const transfers: { me: State; them: State; amount: number; conditional: boolean; nos: boolean }[] = []
     for (const [me, them] of pairs) {
       for (const m of me.mods) {
         if (t + 1e-9 < m.next) continue
@@ -1041,7 +1205,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
     if (quietSince !== null && t - quietSince >= OUT_OF_REACH_SEC) finished = true
     // Keep event stops exact even between normal one-second samples.
     const sampleDue = t + 1e-9 >= nextSample
-    if (sampleDue || finished || preHitA || preHitB || (trace && events.length !== beforeEvents)) {
+    if (sampleDue || finished || preHitA || preHitB || (trace && (pulses.length || events.length !== beforeEvents))) {
       const fa = frac(A)
       const fb = frac(B)
       series.push({
@@ -1084,7 +1248,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
 
 /** The fight at any moment between its points. Damage isn't blended: it is what the coming point says was dealt. */
 /** What a side has at work at a moment, for the replay: modules, overheating, burnouts, drones. */
-function atWork(s: State, t: number): Pick<SidePoint, 'on' | 'hot' | 'out' | 'dr' | 'dronePos'> {
+function atWork(s: State, t: number): Pick<SidePoint, 'on' | 'hot' | 'out' | 'dr' | 'dronePos' | 'droneHp' | 'droneEffects' | 'jammed'> {
   // A destroyed ship runs nothing, and its drones are gone with it.
   if (s.hull <= 0) return { on: [] }
   const on = new Set([...s.running.keys()].filter((i) => !burnt(s, i)))
@@ -1092,15 +1256,25 @@ function atWork(s: State, t: number): Pick<SidePoint, 'on' | 'hot' | 'out' | 'dr
   if (s.c.adc && s.adc.until > t) on.add(s.c.adc.index)
   const hot = s.heat ? [...on].filter((i) => hotOf(s, i)) : []
   const out = [...s.burntAt.keys()]
-  const groups = s.weapons.filter((ws) => ws.w.kind === 'drone')
+  const groups = s.flights
   const dr = groups.map((ws): [number, number, number, number] => [
-    ws.w.typeId, ws.w.count ?? 1, Math.round(ws.progress * 100) / 100, isSentry(ws.w) ? 1 : 0
+    ws.w.typeId, survivors(ws), Math.round(ws.progress * 100) / 100, isSentry(ws.w) ? 1 : 0
   ])
   return {
     on: [...on].sort((a, b) => a - b),
     ...(hot.length ? { hot } : {}),
     ...(out.length ? { out } : {}),
-    ...(dr.length ? { dr, dronePos: groups.map((ws) => ws.dronePos ? { ...ws.dronePos } : null) } : {})
+    ...(s.jamUntil > t ? { jammed: true } : {}),
+    ...(dr.length ? {
+      dr, dronePos: groups.map(ws => ws.dronePos ? { ...ws.dronePos } : null),
+      droneEffects: groups.map(ws => ws.projecting ? ws.w.drone?.effect?.kind ?? null : null),
+      droneHp: groups.map(ws => {
+        const p = ws.w.drone
+        if (!p || !ws.members) return []
+        const total = p.shield.hp + p.armor.hp + p.hull.hp
+        return ws.members.map(m => m.hull > 0 ? (m.shield + m.armor + m.hull) / Math.max(total, 1) : 0)
+      })
+    } : {})
   }
 }
 
@@ -1146,6 +1320,9 @@ export function frameAt(series: TimelinePoint[], t: number): TimelinePoint {
     ...(x.heat !== undefined && y.heat !== undefined ? { heat: mix(x.heat, y.heat) } : {}),
     // Discrete module states hold until the next sample. Drones fly in between.
     ...(x.on ? { on: x.on } : {}),
+    ...(x.jammed ? { jammed: true } : {}),
+    ...(x.droneEffects ? { droneEffects: x.droneEffects } : {}),
+    ...(x.droneHp ? { droneHp: x.droneHp } : {}),
     ...(x.hot ? { hot: x.hot } : {}),
     ...(y.out ? { out: x.out ?? [] } : x.out ? { out: x.out } : {}),
     ...(x.dronePos ? { dronePos: x.dronePos.map((p, i) => {

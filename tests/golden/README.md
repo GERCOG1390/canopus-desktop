@@ -72,3 +72,14 @@ bonused hulls and signature resolution for capital modules. Run
 `node --test src/shared/combatTimeline.test.mjs src/shared/dpsGraph.test.mjs`
 for analytical timing and symmetry checks. The SDE check also exercises
 Nosferatu on Cruor and Rifter and capital modules on Revelation.
+
+The SDE scenarios also exercise a Dominix against five Hobgoblins, a Vexor
+with SW, TP, TD, SD and EV drones, and a Tristan with five EC-300s.
+A smartbomb auto-activates for a hostile ship or deployed hostile drone in
+range. Each paid pulse damages all deployed drones in range on both sides.
+The flight pursues one target. Individual circular orbits are approximate.
+Web, paint, damp and disruption apply continuously in reach. Neutralizers
+and ECM run on their own cycles. For reproducible fights the simulator
+accumulates the combined probability of a jam at each attempt and rounds
+the expected count to the nearest integer. A jam starts when that count
+increases. A single replay cannot predict the outcome of a random roll.

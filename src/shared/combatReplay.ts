@@ -11,6 +11,7 @@ export interface Volley {
 export interface ReplayTrace {
   dt: number
   volleys: Volley[]
+  pulses: { side: ReplaySide; t: number; x: number; y: number; radius: number }[]
   impacts: { side: ReplaySide; t: number; damage: number; beam: boolean }[]
 }
 
