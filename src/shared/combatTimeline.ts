@@ -772,6 +772,8 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
   let finished = false
   let nextSample = 0
   let quietSince: number | null = null
+  // The last geometry each side shot under: missiles still in the air after a death land with it.
+  const lastGeo = new Map<State, Geometry>()
 
   for (let step = 0; step <= steps; step++) {
     const t = step * DT
@@ -946,6 +948,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         targetSig: signature(them, me),
         receding: (me === A ? 1 : -1) * (them.vel.x * line.x + them.vel.y * line.y)
       }
+      lastGeo.set(me, geo)
       // Resolve previous launches before adding new ones. Losing lock does not recall a volley.
       if (me.inFlight.length) {
         const h = hits.get(them)!
@@ -1228,6 +1231,53 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
     if (finished) {
       end = t
       break
+    }
+  }
+
+  // Missiles already launched keep flying after their ship dies, as in the game: a dead launcher can still take the
+  // other one with it. The survivor holds its course, its shield recharges; nothing new is fired by either side.
+  for (const [dead, alive] of [[A, B], [B, A]] as const) {
+    if (dead.outcome.dead === null || alive.outcome.dead !== null || !dead.inFlight.length) continue
+    const geo = lastGeo.get(dead)
+    let t = end
+    while (dead.inFlight.length && alive.hull > 0 && t < TIMELINE_MAX_SEC) {
+      t += DT
+      alive.previous = { ...alive.pos }
+      alive.pos = { x: alive.pos.x + alive.vel.x * DT, y: alive.pos.y + alive.vel.y * DT }
+      alive.shield = recharge(alive.shield, alive.c.shield.hp, alive.c.shieldRechargeSec, DT)
+      const hit = [0, 0, 0, 0]
+      dead.inFlight = dead.inFlight.filter((m) => {
+        const travel = Math.min(m.remaining, m.w.missileVelocity! * DT)
+        m.remaining -= travel
+        const left = pursue(m.pos, alive.pos, travel)
+        m.track?.xy.push(m.pos.x, m.pos.y)
+        if (left > 0) return m.remaining > 1e-8
+        const impact = application(m.w, { ...(geo as Geometry), targetSpeed: length(alive.vel), distance: 0, receding: 0 }).factor
+        m.w.damage.forEach((v, i) => (hit[i] += v * m.boost * impact))
+        return false
+      })
+      if (!hit.some((v) => v > 0)) continue
+      const before = { s: alive.shield, a: alive.armor }
+      const pre = trace ? frac(alive) : undefined
+      const dealt = applyDamage(alive, layersNow(alive, t), hit, () => {})
+      if (trace && dealt > 0) trace.impacts.push({ t, side: dead.key, damage: dealt, beam: false })
+      dead.outcome.dealt += dealt
+      if (before.s > 0 && alive.shield <= 0 && alive.c.shield.hp > 0 && alive.outcome.shieldDown === null) {
+        alive.outcome.shieldDown = t
+        log(t, alive, 'shieldDown')
+      }
+      if (before.a > 0 && alive.armor <= 0 && alive.c.armor.hp > 0 && alive.outcome.armorDown === null) {
+        alive.outcome.armorDown = t
+        log(t, alive, 'armorDown')
+      }
+      if (alive.hull <= 0) {
+        alive.outcome.dead = t
+        log(t, alive, 'dead')
+      }
+      const side = (s: State) => ({ ...frac(s), v: s.hull > 0 ? length(s.vel) : 0, dealt: s === dead ? dealt : 0, ...atWork(s, t) })
+      const [pa, pb] = dead === A ? [side(A), { ...side(B), ...(pre && { beforeHit: pre }) }] : [{ ...side(A), ...(pre && { beforeHit: pre }) }, side(B)]
+      series.push({ t, distance: Math.hypot(B.pos.x - A.pos.x, B.pos.y - A.pos.y), transversal: 0, pos: { ax: A.pos.x, ay: A.pos.y, bx: B.pos.x, by: B.pos.y }, a: pa, b: pb })
+      end = t
     }
   }
 

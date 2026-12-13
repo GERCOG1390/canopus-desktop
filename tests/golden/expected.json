@@ -3821,12 +3821,12 @@
   },
   "Caracal kites Vexor at 25 km": {
    "winner": "b",
-   "end": 130,
+   "end": 132,
    "a": {
     "shieldDown": 106,
     "armorDown": 118,
     "dead": 130,
-    "dealt": 11259,
+    "dealt": 11573,
     "left": {
      "s": 0,
      "a": 0,
@@ -3843,7 +3843,7 @@
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.373,
+     "h": 0.248,
      "c": 0.224
     },
     "burnt": 0
@@ -4203,14 +4203,14 @@
   },
   "Tengu vs Loki HAM, propulsion disabled at the start": {
    "winner": "a",
-   "end": 72.6,
+   "end": 75.4,
    "a": {
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
     "dealt": 17151,
     "left": {
-     "s": 0.571,
+     "s": 0.549,
      "a": 1,
      "h": 1,
      "c": 0.776
@@ -4221,7 +4221,7 @@
     "shieldDown": 54.8,
     "armorDown": 68.2,
     "dead": 72.6,
-    "dealt": 10329,
+    "dealt": 10887,
     "left": {
      "s": 0,
      "a": 0,
@@ -4275,12 +4275,12 @@
   },
   "Loki vs Tengu, safe heat": {
    "winner": "b",
-   "end": 149.2,
+   "end": 150.8,
    "a": {
     "shieldDown": 117.8,
     "armorDown": 140.2,
     "dead": 149.2,
-    "dealt": 22611,
+    "dealt": 22890,
     "left": {
      "s": 0,
      "a": 0,
@@ -4295,7 +4295,7 @@
     "dead": null,
     "dealt": 18251,
     "left": {
-     "s": 0.173,
+     "s": 0.163,
      "a": 1,
      "h": 1,
      "c": 0.301

@@ -833,6 +833,21 @@ test('missiles fly: their damage lands after the flight, a gun’s at once', () 
   assert.equal(byMissile.winner, 'a')
 })
 
+test('missiles in the air outlive their ship: a launcher killed by a gun still takes the gunner with it', () => {
+  // A's 1000 m/s missile leaves at once and needs ten seconds for 10 km; B's gun kills A after its first cycle.
+  const missile = gun({ kind: 'missile', optimal: 50000, missileVelocity: 1000, explosionRadius: 0, explosionVelocity: 0, damage: [100, 0, 0, 0], cycle: 100 })
+  const r = run(ship({ weapons: [missile], hull: layer(10) }), ship({ weapons: [gun({ damage: [10, 0, 0, 0] })], hull: layer(100) }), {}, {}, 10000)
+  assert.equal(r.winner, 'both')
+  close(r.a.dead, 0, 0.21)
+  close(r.b.dead, 10, 0.21)
+  close(r.end, r.b.dead)
+  assert.ok(r.events.some((e) => e.kind === 'dead' && e.side === 'b'))
+  // Without the missile's damage being enough, the gunner lives and wins.
+  const weak = run(ship({ weapons: [{ ...missile, damage: [50, 0, 0, 0] }], hull: layer(10) }), ship({ weapons: [gun({ damage: [10, 0, 0, 0] })], hull: layer(100) }), {}, {}, 10000)
+  assert.equal(weak.winner, 'b')
+  close(weak.a.dealt, 50, 1e-6)
+})
+
 test('e-war needs a lock: a ship still locking can’t damp, web or disrupt yet', () => {
   // The dampening ship locks slowly (scan resolution 10 mm); the other one locks in a few seconds, undamped.
   const target = ship({ hull: layer(1e6), lock: { range: 1e6, scanResolution: 10 }, tactical: [{ ...dampScan, index: 0 }], modules: [{ index: 0, need: 0, cycle: 5 }] })
