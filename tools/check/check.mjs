@@ -104,7 +104,17 @@ if (changes) {
 }
 
 function newestSde() {
-  const dirs = [join(homedir(), 'Library/Application Support/canopus/sde'), join(process.env.APPDATA ?? join(homedir(), 'AppData/Roaming'), 'canopus/sde'), join(homedir(), '.config/canopus/sde')]
+  if (process.env.CANOPUS_SDE) {
+    const file = resolve(process.env.CANOPUS_SDE)
+    const build = /sde-(\d+)\.json$/.exec(file)?.[1]
+    if (!build) throw new Error('Expected CANOPUS_SDE to point to sde-<build>.json')
+    return { dir: dirname(file), build: Number(build) }
+  }
+  const dirs = [
+    join(homedir(), 'Library/Application Support'),
+    process.env.APPDATA ?? join(homedir(), 'AppData/Roaming'),
+    process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config')
+  ].flatMap(root => ['Canopus Future', 'canopus-future'].map(name => join(root, name, 'sde')))
   for (const dir of dirs) {
     if (!existsSync(dir)) continue
     const builds = readdirSync(dir)
@@ -114,6 +124,6 @@ function newestSde() {
       .sort((a, b) => b - a)
     if (builds.length) return { dir, build: builds[0] }
   }
-  console.log('No SDE found: open Canopus once so it builds one.')
+  console.log('No SDE found: open Canopus Future once so it builds one.')
   process.exit(1)
 }

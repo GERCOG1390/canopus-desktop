@@ -44,6 +44,7 @@ const A = {
   thermalDamage: 118,
   falloff: 158,
   trackingSpeed: 160,
+  optimalSigRadius: 620,
   volume: 161,
   maxLockedTargets: 192,
   missileDamageMultiplier: 212,
@@ -436,6 +437,7 @@ export function calculate(db: SdeDb, spec: FitSpec, skills: SkillSource, extraSh
         optimal: a(m, A.maxRange),
         falloff: a(m, A.falloff),
         tracking: a(m, A.trackingSpeed),
+        optimalSigRadius: a(m, A.optimalSigRadius) || undefined,
         // The game's fitting window shows disintegrators before they spool up; the bonus comes with time on target.
         spoolMax: isDisintegrator ? a(m, ATTR_SPOOL_MAX) || undefined : undefined,
         spoolPerCycle: isDisintegrator ? a(m, ATTR_SPOOL_STEP) || undefined : undefined
@@ -505,6 +507,7 @@ export function calculate(db: SdeDb, spec: FitSpec, skills: SkillSource, extraSh
       optimal: a(d, A.maxRange),
       falloff: a(d, A.falloff),
       tracking: a(d, A.trackingSpeed),
+      optimalSigRadius: a(d, A.optimalSigRadius) || undefined,
       speed: a(d, A.maxVelocity)
     })
   }

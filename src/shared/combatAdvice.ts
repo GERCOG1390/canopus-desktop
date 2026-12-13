@@ -70,6 +70,7 @@ export interface SearchResult {
   best: Rated
   /** Other good choices, each of a different range or mode */
   alternatives: Rated[]
+  exhaustive: boolean
   tried: number
 }
 
@@ -86,50 +87,55 @@ export async function searchAdvice(input: SearchInput): Promise<SearchResult> {
     if (input.pause && seen.size % 8 === 0) await input.pause()
     return rated
   }
-  const better = (x: Rated, y: Rated): Rated => (x.score > y.score ? x : y)
-
-  // Where and how to fly with the ammo as loaded.
-  const sweep = async (ammo: Record<number, number>, prop: boolean): Promise<Rated[]> => {
-    const out: Rated[] = []
-    for (const range of input.rangesFor(ammo)) for (const behavior of MODES) out.push(await judge({ behavior, range, ammo, prop }))
-    return out.sort((x, y) => y.score - x.score)
-  }
-  const first = await sweep(input.start.ammo, input.start.prop)
-  if (!first.length) throw new Error('no ranges to try')
-
-  // Ammo, weapon by weapon, each charge over its own ranges: a long-range charge shines where the loaded one found nothing.
-  let ammo = input.start.ammo
-  for (const [weapon, charges] of Object.entries(input.charges)) {
-    let bestCharge: Rated | null = null
-    for (const charge of charges) {
-      const tryAmmo = { ...ammo, [weapon]: charge }
-      for (const range of input.rangesFor(tryAmmo)) {
-        const tried = await judge({ behavior: 'keep', range, ammo: tryAmmo, prop: input.start.prop })
-        bestCharge = bestCharge ? better(tried, bestCharge) : tried
+  // Keep the loaded charge even if the catalog does not list it. For every
+  // ammo set visited, test BOTH flight modes and propulsion states together.
+  const choices = Object.entries(input.charges).map(([id, charges]) => {
+    const weapon = Number(id)
+    const loaded = input.start.ammo[weapon]
+    return { weapon, values: [...new Set(loaded === undefined ? charges : [loaded, ...charges])] }
+  }).filter(group => group.values.length)
+  const props = input.canProp ? [input.start.prop, !input.start.prop] : [input.start.prop]
+  let best: Rated | undefined
+  const sweep = async (ammo: Candidate['ammo']) => {
+    for (const range of input.rangesFor(ammo)) {
+      for (const behavior of MODES) {
+        for (const prop of props) {
+          const r = await judge({ behavior, range, ammo, prop })
+          if (!best || r.score > best.score) best = r
+        }
       }
     }
-    if (bestCharge) ammo = bestCharge.candidate.ammo
   }
 
-  // Back to where to fly, now with that ammo, and then the propulsion.
-  const second = await sweep(ammo, input.start.prop)
-  let best = second.reduce(better, first.reduce(better))
-  if (input.canProp) {
-    const flipped = await sweep(best.candidate.ammo, !input.start.prop)
-    best = flipped.reduce(better, best)
+  // Bound mixed-weapon searches. A single group is always exhaustive.
+  const combinations = choices.reduce((n, group) => n * group.values.length, 1)
+  const exhaustive = choices.length <= 1 || combinations <= 32
+  if (exhaustive) {
+    const visit = async (index: number, ammo: Candidate['ammo']): Promise<void> => {
+      const group = choices[index]
+      if (!group) return sweep(ammo)
+      for (const charge of group.values) await visit(index + 1, { ...ammo, [group.weapon]: charge })
+    }
+    await visit(0, input.start.ammo)
+  } else {
+    await sweep(input.start.ammo)
+    for (const { weapon, values } of choices) {
+      const base = best?.candidate.ammo ?? input.start.ammo
+      for (const charge of values) await sweep({ ...base, [weapon]: charge })
+    }
   }
-
-  const places2 = [...seen.values()].sort((x, y) => y.score - x.score)
+  if (!best) throw new Error('no ranges to try')
+  const ranked = [...seen.values()].sort((x, y) => y.score - x.score)
   const alternatives: Rated[] = []
   const used = new Set([`${best.candidate.behavior}|${best.candidate.range}`])
-  for (const r of places2) {
+  for (const r of ranked) {
     const place = `${r.candidate.behavior}|${r.candidate.range}`
     if (used.has(place)) continue
     used.add(place)
     alternatives.push(r)
     if (alternatives.length === 3) break
   }
-  return { best, alternatives, tried: seen.size }
+  return { best, alternatives, exhaustive, tried: seen.size }
 }
 
 export type Problem =
@@ -151,6 +157,7 @@ export interface CombatAdvice {
   /** The best choice against other things the opponent might do */
   ifOpponent: { rushes: Rated; kites: Rated; kiteRange: number }
   problems: Problem[]
+  exhaustive: boolean
   tried: number
 }
 

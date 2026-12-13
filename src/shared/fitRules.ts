@@ -13,8 +13,8 @@ export interface CapDrain {
  * EVE capacitor: regeneration dC/dt = (10·Cmax/τ)·(√(C/Cmax) − C/Cmax), which between two moments
  * solves to C(t) = Cmax·(1 + (√(C0/Cmax) − 1)·e^(−5t/τ))². Modules take their whole cost at the
  * start of each cycle. Events are simulated in order: the capacitor runs out when a module can't
- * pay for its next cycle; surviving six hours counts as stable, at the lowest level reached
- * after the first hour (just before an activation, as the game shows it).
+ * pay for its next cycle; surviving six hours counts as stable, with the displayed equilibrium
+ * estimated from average drain. Ready injectors wait until the charge fits or is needed.
  */
 export function capacitorStability(capacity: number, rechargeSec: number, drains: CapDrain[]): { peakRecharge: number; stable: boolean; stableLevel?: number; lastsSec?: number } {
   const peakRecharge = rechargeSec ? (2.5 * capacity) / rechargeSec : 0
@@ -38,15 +38,36 @@ export function capacitorStability(capacity: number, rechargeSec: number, drains
   let c = capacity
   let t = 0
   let low = capacity
+  let lowBefore = capacity
+  const injectors = mods.map((_, i) => i).filter(i => mods[i].need < 0).sort((i, j) => mods[i].need - mods[j].need)
+  const activate = (i: number) => {
+    const m = mods[i]
+    c = Math.min(capacity, c - m.need)
+    next[i] = t + m.cycle
+    if (m.shots && --left[i] <= 0) {
+      left[i] = m.shots
+      next[i] += m.reloadSec ?? 0
+    }
+  }
+  const inject = (required: number) => {
+    for (const i of injectors) {
+      // Infinity means ready but waiting for a draw. Do not schedule another
+      // event until capacity changes, or consume a charge while already full.
+      if (next[i] !== Infinity && next[i] > t + 1e-9) continue
+      if (c - mods[i].need <= capacity || (c < required && c < capacity)) activate(i)
+      else next[i] = Infinity
+    }
+  }
   for (let guard = 0; guard < 2_000_000; guard++) {
     const at = Math.min(...next)
     if (at > LIMIT) break
     c = regen(c, at - t)
     t = at
+    if (t >= 3600) lowBefore = Math.min(lowBefore, c)
     for (let i = 0; i < mods.length; i++) {
-      if (next[i] > t + 1e-9) continue
-      if (t >= 3600) low = Math.min(low, c)
-      if (mods[i].need > 0 && c < mods[i].need) {
+      if (mods[i].need < 0 || next[i] > t + 1e-9) continue
+      if (injectors.length && c < mods[i].need) inject(mods[i].need)
+      if (c < mods[i].need) {
         // A micro jump drive that can't jump yet waits; the capacitor is out when the modules that run all the time can't cycle.
         if (mods[i].occasional) {
           next[i] += mods[i].cycle
@@ -54,16 +75,15 @@ export function capacitorStability(capacity: number, rechargeSec: number, drains
         }
         return { peakRecharge, stable: false, lastsSec: t }
       }
-      // Capacitor boosters (negative need) can't fill past the maximum.
-      c = Math.min(capacity, c - mods[i].need)
-      next[i] += mods[i].cycle
-      // A capacitor booster's load runs out, and it stands idle while it reloads.
-      if (mods[i].shots && --left[i] <= 0) {
-        left[i] = mods[i].shots as number
-        next[i] += mods[i].reloadSec ?? 0
-      }
+      activate(i)
+      if (t >= 3600) low = Math.min(low, c)
     }
+    if (injectors.length) inject(0)
   }
+  // Pulsed injections can more than cover the average drain while the ship
+  // still dips during each reload. Estimate its low operating level from
+  // the minima immediately before and after draws, after the warm-up.
+  if (injectors.length) return { peakRecharge, stable: true, stableLevel: (lowBefore + low) / (2 * capacity) }
   // The level shown is the game's own: where the average drain meets the recharge curve,
   // 10·C/T·(√s − s) = drain. The simulation's lowest dip after activations sits a few percent lower.
   const drain = mods.reduce((sum, d) => sum + (d.shots ? (d.need * d.shots) / (d.shots * d.cycle + (d.reloadSec ?? 0)) : d.need / d.cycle), 0)

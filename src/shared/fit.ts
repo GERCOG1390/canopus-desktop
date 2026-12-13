@@ -103,6 +103,8 @@ export interface WeaponStats {
   optimal?: number
   falloff?: number
   tracking?: number
+  /** Signature resolution of this tracking value, metres (Dogma 620). */
+  optimalSigRadius?: number
   explosionRadius?: number
   explosionVelocity?: number
   /** Missile damage reduction factor (drf) */

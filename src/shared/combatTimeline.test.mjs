@@ -39,9 +39,17 @@ test('turret formula against hand numbers', () => {
   close(f, 0.49 * ((0.01 + 0.5) / 2 + 0.49) + 0.03)
 })
 
+test('sentry tracking uses its own resolution and agrees with a normalized turret', () => {
+  const g = { distance: 20000, transversal: 231, targetSpeed: 231, targetSig: 100, receding: 0 }
+  // 231 / 20000 rad/s, with tracking 0.0462 and a 400 m reference signature: 50% hit chance.
+  const sentry = gun({ kind: 'drone', tracking: 0.0462, speed: 0, optimalSigRadius: 400 })
+  close(application(sentry, g).factor, turretMultiplier(0.5))
+  close(application(sentry, g).factor, application(gun({ tracking: 4.62 }), g).factor)
+})
+
 test('sentries are guns: range and tracking count, flying drones ignore them', () => {
   // Garde II as the engine reports it.
-  const garde = gun({ kind: 'drone', optimal: 30937.5, falloff: 30000, tracking: 0.0462, speed: 1.25e-5 })
+  const garde = gun({ kind: 'drone', optimal: 30937.5, falloff: 30000, tracking: 0.0462, optimalSigRadius: 400, speed: 1.25e-5 })
   assert.equal(isSentry(garde), true)
   const far = { distance: 150000, transversal: 0, targetSpeed: 0, targetSig: 35, receding: 0 }
   // (119062.5/30000)² ≈ 15.75 half-lives.

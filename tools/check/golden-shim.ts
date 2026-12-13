@@ -11,10 +11,10 @@ import { calculate } from '../../src/main/dogma/stats'
 function sdeFile(): string {
   if (process.env.CANOPUS_SDE) return process.env.CANOPUS_SDE
   const dirs = [
-    join(homedir(), 'Library/Application Support/canopus/sde'),
-    join(process.env.APPDATA ?? join(homedir(), 'AppData/Roaming'), 'canopus/sde'),
-    join(homedir(), '.config/canopus/sde')
-  ]
+    join(homedir(), 'Library/Application Support'),
+    process.env.APPDATA ?? join(homedir(), 'AppData/Roaming'),
+    process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config')
+  ].flatMap(root => ['Canopus Future', 'canopus-future'].map(name => join(root, name, 'sde')))
   for (const dir of dirs) {
     if (!existsSync(dir)) continue
     const builds = readdirSync(dir)
@@ -24,7 +24,7 @@ function sdeFile(): string {
       .sort((a, b) => b - a)
     if (builds.length) return join(dir, `sde-${builds[0]}.json`)
   }
-  throw new Error('No SDE found: open Canopus once so it builds one, or set CANOPUS_SDE to an sde-<build>.json file.')
+  throw new Error('No SDE found: open Canopus Future once so it builds one, or set CANOPUS_SDE to an sde-<build>.json file.')
 }
 
 export const db: SdeDb = JSON.parse(readFileSync(sdeFile(), 'utf8'))

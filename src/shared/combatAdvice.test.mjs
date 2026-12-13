@@ -196,3 +196,41 @@ test('a resist the RAH has already moved is judged as it ended up', () => {
   const timeline = { events: [], winner: null, end: 10, series: [], a: { armorResist: [0.5, 0.2, 0.1, 0.6] } }
   assert.deepEqual(problems({ a: armorShip, ba, timeline }), [])
 })
+
+test('the only winning charge needs both orbit and propulsion off', async () => {
+  const r = await searchAdvice(input({
+    rangesFor: () => [10000],
+    charges: { 77: [1, 2] },
+    fight: x => x.ammo[77] === 2 && x.behavior === 'orbit' && !x.prop
+      ? fightOf('a', 60, 0.5, 0)
+      : fightOf('b', 60, 0, x.ammo[77] === 2 ? 0.7 : 0.4)
+  }))
+  assert.equal(r.best.winner, 'a')
+  assert.equal(r.tried, 8)
+})
+
+test('two charge changes can win together even when each alone is worse', async () => {
+  const r = await searchAdvice(input({
+    start: c({ ammo: { 77: 1, 88: 8 } }),
+    charges: { 77: [1, 2], 88: [8, 9] },
+    fight: x => {
+      const changes = Number(x.ammo[77] === 2) + Number(x.ammo[88] === 9)
+      return changes === 2 ? fightOf('a', 60, 0.1, 0) : fightOf('b', 60, 0, 0.4 + changes / 3)
+    }
+  }))
+  assert.equal(r.best.winner, 'a')
+  assert.equal(r.tried, 48)
+})
+
+test('large mixed loadouts remain bounded and identify a partial search', async () => {
+  const ids = Array.from({ length: 10 }, (_, i) => i + 1)
+  const r = await searchAdvice(input({
+    start: c({ ammo: { 77: 1, 88: 1 } }),
+    charges: { 77: ids, 88: ids },
+    rangesFor: () => [1000],
+    fight: x => fightOf('a', 30, (x.ammo[77] + x.ammo[88]) / 20, 0)
+  }))
+  assert.equal(r.exhaustive, false)
+  assert.deepEqual(r.best.candidate.ammo, { 77: 10, 88: 10 })
+  assert.equal(r.tried, 19 * 4)
+})

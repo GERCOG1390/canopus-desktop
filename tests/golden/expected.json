@@ -1,38 +1,38 @@
 {
- "sde": 3754864,
+ "sde": 3798390,
  "fits": {
   "Golden AC tackle": {
    "problems": 0,
-   "cpu": 177.75,
+   "cpu": 147.75,
    "power": 18.98,
-   "dps": 253.67,
-   "dpsReload": 241.99,
-   "volley": 262.64,
+   "dps": 207.2,
+   "dpsReload": 198.22,
+   "volley": 228.59,
    "droneDps": 0,
    "weapons": [
     {
      "kind": "turret",
-     "dps": 84.56,
+     "dps": 69.07,
      "optimal": 600,
-     "falloff": 6047,
+     "falloff": 6954,
      "tracking": 390.9375,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 84.56,
+     "dps": 69.07,
      "optimal": 600,
-     "falloff": 6047,
+     "falloff": 6954,
      "tracking": 390.9375,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 84.56,
+     "dps": 69.07,
      "optimal": 600,
-     "falloff": 6047,
+     "falloff": 6954,
      "tracking": 390.9375,
      "er": null,
      "ev": null
@@ -98,8 +98,8 @@
   },
   "Golden blaster shield": {
    "problems": 0,
-   "cpu": 216.5,
-   "power": 61.8,
+   "cpu": 204.5,
+   "power": 41.55,
    "dps": 140.29,
    "dpsReload": 136.51,
    "volley": 316.41,
@@ -134,7 +134,7 @@
     }
    ],
    "hp": {
-    "shield": 3041.75,
+    "shield": 1939.12,
     "armor": 437.5,
     "hull": 500
    },
@@ -158,10 +158,10 @@
      59.8
     ]
    },
-   "ehp": 8000,
+   "ehp": 5827,
    "shieldBoost": 0,
    "armorRepair": 0,
-   "passiveRegen": 16.22,
+   "passiveRegen": 10.34,
    "cap": {
     "capacity": 437.5,
     "rechargeSec": 131.25,
@@ -173,7 +173,7 @@
    "nav": {
     "speed": 1076.35,
     "align": 5.04,
-    "sig": 51.84,
+    "sig": 46.2,
     "warp": 5
    },
    "lock": {
@@ -193,7 +193,7 @@
   },
   "Golden rockets": {
    "problems": 0,
-   "cpu": 237,
+   "cpu": 207,
    "power": 51.9,
    "dps": 113.52,
    "dpsReload": 105,
@@ -244,25 +244,25 @@
    },
    "resist": {
     "shield": [
-     12.5,
-     30,
-     47.5,
-     56.25
+     0,
+     20,
+     40,
+     50
     ],
     "armor": [
-     57.5,
-     53.25,
-     36.25,
-     23.5
+     50,
+     45,
+     25,
+     10
     ],
     "hull": [
-     59.8,
-     59.8,
-     59.8,
-     59.8
+     33,
+     33,
+     33,
+     33
     ]
    },
-   "ehp": 6801,
+   "ehp": 5590,
    "shieldBoost": 0,
    "armorRepair": 0,
    "passiveRegen": 16.22,
@@ -298,7 +298,7 @@
   },
   "Golden drones armor": {
    "problems": 0,
-   "cpu": 171,
+   "cpu": 135,
    "power": 34.55,
    "dps": 211.65,
    "dpsReload": 209.9,
@@ -346,10 +346,10 @@
      50
     ],
     "armor": [
-     62.5,
-     51.25,
-     51.25,
-     32.5
+     59.6,
+     47.48,
+     47.48,
+     27.28
     ],
     "hull": [
      33,
@@ -358,7 +358,7 @@
      33
     ]
    },
-   "ehp": 2741,
+   "ehp": 2661,
    "shieldBoost": 0,
    "armorRepair": 31.27,
    "passiveRegen": 2.33,
@@ -393,7 +393,7 @@
   },
   "Golden laser armor": {
    "problems": 0,
-   "cpu": 211,
+   "cpu": 145,
    "power": 66.6,
    "dps": 197.68,
    "dpsReload": 197.68,
@@ -444,25 +444,25 @@
    },
    "resist": {
     "shield": [
-     12.5,
-     30,
-     47.5,
-     56.25
+     0,
+     20,
+     40,
+     50
     ],
     "armor": [
-     74.5,
-     66.85,
-     61.75,
-     59.2
+     67.68,
+     57.98,
+     51.52,
+     48.29
     ],
     "hull": [
-     59.8,
-     59.8,
-     59.8,
-     59.8
+     33,
+     33,
+     33,
+     33
     ]
    },
-   "ehp": 8164,
+   "ehp": 6236,
    "shieldBoost": 0,
    "armorRepair": 0,
    "passiveRegen": 2.33,
@@ -497,17 +497,17 @@
   },
   "Golden destroyer blasters": {
    "problems": 0,
-   "cpu": 236,
-   "power": 91.26,
-   "dps": 649.36,
-   "dpsReload": 629.02,
+   "cpu": 206,
+   "power": 84.29,
+   "dps": 612.31,
+   "dpsReload": 594.19,
    "volley": 1254.98,
    "droneDps": 0,
    "weapons": [
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -515,8 +515,8 @@
     },
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -524,8 +524,8 @@
     },
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -533,8 +533,8 @@
     },
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -542,8 +542,8 @@
     },
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -551,8 +551,8 @@
     },
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -560,8 +560,8 @@
     },
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -569,8 +569,8 @@
     },
     {
      "kind": "turret",
-     "dps": 81.17,
-     "optimal": 2911,
+     "dps": 76.54,
+     "optimal": 2531,
      "falloff": 2344,
      "tracking": 534.0938,
      "er": null,
@@ -579,44 +579,44 @@
    ],
    "hp": {
     "shield": 1587.5,
-    "armor": 1000,
+    "armor": 950,
     "hull": 1125
    },
    "resist": {
     "shield": [
-     12.5,
-     30,
-     47.5,
-     56.25
+     0,
+     20,
+     40,
+     50
     ],
     "armor": [
-     57.5,
-     44.75,
-     44.75,
-     23.5
+     50,
+     35,
+     35,
+     10
     ],
     "hull": [
-     59.8,
-     59.8,
-     59.8,
-     59.8
+     33,
+     33,
+     33,
+     33
     ]
    },
-   "ehp": 7044,
+   "ehp": 5276,
    "shieldBoost": 0,
    "armorRepair": 0,
    "passiveRegen": 8.47,
    "cap": {
     "capacity": 812.5,
     "rechargeSec": 262.5,
-    "use": 6.23,
+    "use": 5.92,
     "stable": true,
-    "level": 0.52,
+    "level": 0.552,
     "lasts": null
    },
    "nav": {
     "speed": 768.2,
-    "align": 5.29,
+    "align": 4.68,
     "sig": 70,
     "warp": 4.5
    },
@@ -640,8 +640,8 @@
   },
   "Golden destroyer arty": {
    "problems": 0,
-   "cpu": 220,
-   "power": 94.9,
+   "cpu": 205,
+   "power": 90.27,
    "dps": 326.26,
    "dpsReload": 300.83,
    "volley": 1929.45,
@@ -650,63 +650,63 @@
     {
      "kind": "turret",
      "dps": 46.61,
-     "optimal": 12375,
-     "falloff": 14836,
-     "tracking": 131.4,
+     "optimal": 11250,
+     "falloff": 10938,
+     "tracking": 120,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
      "dps": 46.61,
-     "optimal": 12375,
-     "falloff": 14836,
-     "tracking": 131.4,
+     "optimal": 11250,
+     "falloff": 10938,
+     "tracking": 120,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
      "dps": 46.61,
-     "optimal": 12375,
-     "falloff": 14836,
-     "tracking": 131.4,
+     "optimal": 11250,
+     "falloff": 10938,
+     "tracking": 120,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
      "dps": 46.61,
-     "optimal": 12375,
-     "falloff": 14836,
-     "tracking": 131.4,
+     "optimal": 11250,
+     "falloff": 10938,
+     "tracking": 120,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
      "dps": 46.61,
-     "optimal": 12375,
-     "falloff": 14836,
-     "tracking": 131.4,
+     "optimal": 11250,
+     "falloff": 10938,
+     "tracking": 120,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
      "dps": 46.61,
-     "optimal": 12375,
-     "falloff": 14836,
-     "tracking": 131.4,
+     "optimal": 11250,
+     "falloff": 10938,
+     "tracking": 120,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
      "dps": 46.61,
-     "optimal": 12375,
-     "falloff": 14836,
-     "tracking": 131.4,
+     "optimal": 11250,
+     "falloff": 10938,
+     "tracking": 120,
      "er": null,
      "ev": null
     }
@@ -774,7 +774,7 @@
   "Golden drone armor": {
    "problems": 0,
    "cpu": 344,
-   "power": 893.95,
+   "power": 886.35,
    "dps": 663.85,
    "dpsReload": 658.54,
    "volley": 2583.55,
@@ -853,15 +853,15 @@
    },
    "ehp": 14196,
    "shieldBoost": 0,
-   "armorRepair": 62.53,
+   "armorRepair": 53.15,
    "passiveRegen": 3.67,
    "cap": {
     "capacity": 1812.5,
     "rechargeSec": 361.88,
-    "use": 29.93,
+    "use": 26.79,
     "stable": false,
     "level": null,
-    "lasts": 84
+    "lasts": 99
    },
    "nav": {
     "speed": 626.97,
@@ -1243,8 +1243,8 @@
   },
   "Golden pulse lasers": {
    "problems": 0,
-   "cpu": 355.75,
-   "power": 1282.5,
+   "cpu": 348.75,
+   "power": 962.5,
    "dps": 280.59,
    "dpsReload": 280.59,
    "volley": 499.1,
@@ -1298,7 +1298,7 @@
    ],
    "hp": {
     "shield": 1500,
-    "armor": 12357.11,
+    "armor": 7794.48,
     "hull": 1875
    },
    "resist": {
@@ -1321,7 +1321,7 @@
      59.8
     ]
    },
-   "ehp": 35745,
+   "ehp": 25142,
    "shieldBoost": 0,
    "armorRepair": 0,
    "passiveRegen": 4,
@@ -1334,8 +1334,8 @@
     "lasts": 109
    },
    "nav": {
-    "speed": 1838.7,
-    "align": 9.31,
+    "speed": 1962.52,
+    "align": 8.61,
     "sig": 661.25,
     "warp": 4
    },
@@ -1452,8 +1452,8 @@
   },
   "Golden sentries": {
    "problems": 0,
-   "cpu": 398,
-   "power": 412,
+   "cpu": 353,
+   "power": 292,
    "dps": 507.08,
    "dpsReload": 507.08,
    "volley": 2028.31,
@@ -1479,7 +1479,7 @@
     }
    ],
    "hp": {
-    "shield": 10910.63,
+    "shield": 6612.5,
     "armor": 2000,
     "hull": 2875
    },
@@ -1503,10 +1503,10 @@
      59.8
     ]
    },
-   "ehp": 48183,
+   "ehp": 33984,
    "shieldBoost": 0,
    "armorRepair": 0,
-   "passiveRegen": 29.09,
+   "passiveRegen": 17.63,
    "cap": {
     "capacity": 1400,
     "rechargeSec": 198.75,
@@ -1518,7 +1518,7 @@
    "nav": {
     "speed": 1559.65,
     "align": 8.25,
-    "sig": 706.32,
+    "sig": 615.76,
     "warp": 4
    },
    "lock": {
@@ -1652,74 +1652,74 @@
    "problems": 0,
    "cpu": 409,
    "power": 1526,
-   "dps": 236.83,
-   "dpsReload": 226.11,
-   "volley": 2496.77,
+   "dps": 355.25,
+   "dpsReload": 339.16,
+   "volley": 3745.16,
    "droneDps": 0,
    "weapons": [
     {
      "kind": "turret",
-     "dps": 47.37,
-     "optimal": 16500,
-     "falloff": 26250,
-     "tracking": 9.1542,
+     "dps": 71.05,
+     "optimal": 20625,
+     "falloff": 32813,
+     "tracking": 13.7313,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 47.37,
-     "optimal": 16500,
-     "falloff": 26250,
-     "tracking": 9.1542,
+     "dps": 71.05,
+     "optimal": 20625,
+     "falloff": 32813,
+     "tracking": 13.7313,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 47.37,
-     "optimal": 16500,
-     "falloff": 26250,
-     "tracking": 9.1542,
+     "dps": 71.05,
+     "optimal": 20625,
+     "falloff": 32813,
+     "tracking": 13.7313,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 47.37,
-     "optimal": 16500,
-     "falloff": 26250,
-     "tracking": 9.1542,
+     "dps": 71.05,
+     "optimal": 20625,
+     "falloff": 32813,
+     "tracking": 13.7313,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 47.37,
-     "optimal": 16500,
-     "falloff": 26250,
-     "tracking": 9.1542,
+     "dps": 71.05,
+     "optimal": 20625,
+     "falloff": 32813,
+     "tracking": 13.7313,
      "er": null,
      "ev": null
     }
    ],
    "hp": {
-    "shield": 11208.19,
-    "armor": 2875,
-    "hull": 1750
+    "shield": 19754.84,
+    "armor": 8437.5,
+    "hull": 6562.5
    },
    "resist": {
     "shield": [
-     87.45,
-     79.92,
-     69.88,
-     74.9
+     40.94,
+     52.75,
+     64.56,
+     70.47
     ],
     "armor": [
-     92.77,
-     76.52,
-     45.81,
-     34.98
+     66,
+     44.75,
+     36.25,
+     23.5
     ],
     "hull": [
      59.8,
@@ -1728,29 +1728,29 @@
      59.8
     ]
    },
-   "ehp": 63054,
+   "ehp": 77165,
    "shieldBoost": 0,
    "armorRepair": 0,
-   "passiveRegen": 29.89,
+   "passiveRegen": 36.58,
    "cap": {
-    "capacity": 1300,
-    "rechargeSec": 191.25,
+    "capacity": 2300,
+    "rechargeSec": 431.25,
     "use": 15.2,
-    "stable": true,
-    "level": 0.439,
-    "lasts": null
+    "stable": false,
+    "level": null,
+    "lasts": 550
    },
    "nav": {
-    "speed": 2049.37,
-    "align": 8.55,
-    "sig": 633.87,
-    "warp": 4
+    "speed": 1473.57,
+    "align": 10.16,
+    "sig": 1851.31,
+    "warp": 3.5
    },
    "lock": {
-    "range": 68750,
-    "scan": 367.5,
+    "range": 81250,
+    "scan": 275,
     "targets": 6,
-    "sensor": 25.2
+    "sensor": 24
    },
    "heat": [
     8.55,
@@ -1764,8 +1764,8 @@
   },
   "Golden HML shield": {
    "problems": 0,
-   "cpu": 646,
-   "power": 978,
+   "cpu": 629.5,
+   "power": 979,
    "dps": 475.51,
    "dpsReload": 462.01,
    "volley": 2926.05,
@@ -1836,7 +1836,7 @@
     }
    ],
    "hp": {
-    "shield": 21358.79,
+    "shield": 20341.7,
     "armor": 4062.5,
     "hull": 4687.5
    },
@@ -1860,17 +1860,17 @@
      59.8
     ]
    },
-   "ehp": 94766,
+   "ehp": 91146,
    "shieldBoost": 0,
    "armorRepair": 0,
-   "passiveRegen": 55.58,
+   "passiveRegen": 48.43,
    "cap": {
-    "capacity": 2625,
-    "rechargeSec": 428.91,
+    "capacity": 2500,
+    "rechargeSec": 468.75,
     "use": 21.7,
     "stable": false,
     "level": null,
-    "lasts": 260
+    "lasts": 210
    },
    "nav": {
     "speed": 1156.67,
@@ -1899,8 +1899,8 @@
   },
   "Golden AC shield": {
    "problems": 0,
-   "cpu": 472.5,
-   "power": 1442.6,
+   "cpu": 427.5,
+   "power": 1322.6,
    "dps": 735.3,
    "dpsReload": 712.6,
    "volley": 1829.38,
@@ -1971,7 +1971,7 @@
     }
    ],
    "hp": {
-    "shield": 18440.61,
+    "shield": 13497.77,
     "armor": 5625,
     "hull": 4375
    },
@@ -1995,10 +1995,10 @@
      59.8
     ]
    },
-   "ehp": 63752,
+   "ehp": 52209,
    "shieldBoost": 0,
    "armorRepair": 0,
-   "passiveRegen": 43.91,
+   "passiveRegen": 32.14,
    "cap": {
     "capacity": 2300,
     "rechargeSec": 431.25,
@@ -2010,7 +2010,7 @@
    "nav": {
     "speed": 1433.74,
     "align": 11.16,
-    "sig": 1877.5,
+    "sig": 1721.05,
     "warp": 3.5
    },
    "lock": {
@@ -2034,73 +2034,64 @@
   },
   "Golden armor blasters": {
    "problems": 0,
-   "cpu": 509,
-   "power": 3536.4,
-   "dps": 1150.41,
-   "dpsReload": 1131.48,
-   "volley": 3880.15,
+   "cpu": 456.5,
+   "power": 1406.1,
+   "dps": 968.4,
+   "dpsReload": 955.8,
+   "volley": 2768.1,
    "droneDps": 158.4,
    "weapons": [
     {
      "kind": "turret",
-     "dps": 128,
-     "optimal": 6750,
-     "falloff": 6250,
-     "tracking": 4.8712,
+     "dps": 135,
+     "optimal": 3516,
+     "falloff": 3125,
+     "tracking": 39.6,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 144,
-     "optimal": 4219,
-     "falloff": 3906,
-     "tracking": 36,
+     "dps": 135,
+     "optimal": 3516,
+     "falloff": 3125,
+     "tracking": 39.6,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 144,
-     "optimal": 4219,
-     "falloff": 3906,
-     "tracking": 36,
+     "dps": 135,
+     "optimal": 3516,
+     "falloff": 3125,
+     "tracking": 39.6,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 144,
-     "optimal": 4219,
-     "falloff": 3906,
-     "tracking": 36,
+     "dps": 135,
+     "optimal": 3516,
+     "falloff": 3125,
+     "tracking": 39.6,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 144,
-     "optimal": 4219,
-     "falloff": 3906,
-     "tracking": 36,
+     "dps": 135,
+     "optimal": 3516,
+     "falloff": 3125,
+     "tracking": 39.6,
      "er": null,
      "ev": null
     },
     {
      "kind": "turret",
-     "dps": 144,
-     "optimal": 4219,
-     "falloff": 3906,
-     "tracking": 36,
-     "er": null,
-     "ev": null
-    },
-    {
-     "kind": "turret",
-     "dps": 144,
-     "optimal": 4219,
-     "falloff": 3906,
-     "tracking": 36,
+     "dps": 135,
+     "optimal": 3516,
+     "falloff": 3125,
+     "tracking": 39.6,
      "er": null,
      "ev": null
     },
@@ -2146,10 +2137,10 @@
    "cap": {
     "capacity": 3100,
     "rechargeSec": 581.25,
-    "use": 31.73,
+    "use": 28.34,
     "stable": false,
     "level": null,
-    "lasts": 110
+    "lasts": 138
    },
    "nav": {
     "speed": 1338.39,
@@ -2171,13 +2162,12 @@
     3.75,
     3.75,
     3,
-    0.68,
-    0.6,
-    0.6,
-    0.6,
-    0.6,
-    0.6,
-    0.6
+    0.52,
+    0.52,
+    0.52,
+    0.52,
+    0.52,
+    0.52
    ]
   },
   "Golden cruise PvE": {
@@ -2359,7 +2349,7 @@
     "rechargeSec": 660,
     "use": 25.39,
     "stable": true,
-    "level": 0.44,
+    "level": 0.296,
     "lasts": null
    },
    "nav": {
@@ -2384,7 +2374,7 @@
   },
   "Golden mega pulse": {
    "problems": 0,
-   "cpu": 744,
+   "cpu": 714,
    "power": 24207,
    "dps": 649.38,
    "dpsReload": 649.38,
@@ -2471,25 +2461,25 @@
    },
    "resist": {
     "shield": [
-     12.5,
-     30,
-     47.5,
-     56.25
+     0,
+     20,
+     40,
+     50
     ],
     "armor": [
-     75.05,
-     67.57,
-     62.58,
-     60.08
+     70.65,
+     61.84,
+     55.97,
+     53.04
     ],
     "hull": [
-     59.8,
-     59.8,
-     59.8,
-     59.8
+     33,
+     33,
+     33,
+     33
     ]
    },
-   "ehp": 161688,
+   "ehp": 131774,
    "shieldBoost": 0,
    "armorRepair": 0,
    "passiveRegen": 11,
@@ -2498,7 +2488,7 @@
     "rechargeSec": 750,
     "use": -7.87,
     "stable": true,
-    "level": 1,
+    "level": 0.828,
     "lasts": null
    },
    "nav": {
@@ -2530,31 +2520,13 @@
   },
   "Golden arty alpha": {
    "problems": 0,
-   "cpu": 714,
-   "power": 28650,
-   "dps": 789.09,
-   "dpsReload": 771.15,
-   "volley": 16953.3,
+   "cpu": 643.5,
+   "power": 21893.25,
+   "dps": 591.82,
+   "dpsReload": 578.36,
+   "volley": 12714.98,
    "droneDps": 0,
    "weapons": [
-    {
-     "kind": "turret",
-     "dps": 98.64,
-     "optimal": 33000,
-     "falloff": 52500,
-     "tracking": 1.2319,
-     "er": null,
-     "ev": null
-    },
-    {
-     "kind": "turret",
-     "dps": 98.64,
-     "optimal": 33000,
-     "falloff": 52500,
-     "tracking": 1.2319,
-     "er": null,
-     "ev": null
-    },
     {
      "kind": "turret",
      "dps": 98.64,
@@ -2669,8 +2641,6 @@
     1.95,
     1.95,
     1.95,
-    1.95,
-    1.95,
     1.95
    ]
   },
@@ -2777,12 +2747,12 @@
    },
    "nav": {
     "speed": 1259.94,
-    "align": 11.26,
-    "sig": 1627.17,
-    "warp": 6
+    "align": 9.44,
+    "sig": 1502,
+    "warp": 4
    },
    "lock": {
-    "range": 68750,
+    "range": 93750,
     "scan": 262.5,
     "targets": 6,
     "sensor": 24
@@ -2802,22 +2772,13 @@
   },
   "Golden T3D AC": {
    "problems": 0,
-   "cpu": 220.75,
-   "power": 37.5,
-   "dps": 376.41,
-   "dpsReload": 362.65,
-   "volley": 826.6,
+   "cpu": 214,
+   "power": 33.9,
+   "dps": 301.13,
+   "dpsReload": 290.12,
+   "volley": 661.28,
    "droneDps": 0,
    "weapons": [
-    {
-     "kind": "turret",
-     "dps": 75.28,
-     "optimal": 1125,
-     "falloff": 6450,
-     "tracking": 393.75,
-     "er": null,
-     "ev": null
-    },
     {
      "kind": "turret",
      "dps": 75.28,
@@ -2907,7 +2868,6 @@
    "heat": [
     5.4,
     2.81,
-    0.56,
     0.56,
     0.56,
     0.56,
@@ -3303,101 +3263,457 @@
     0.6,
     0.6
    ]
+  },
+  "Future HAM Loki": {
+   "problems": 0,
+   "cpu": 394.63,
+   "power": 561.37,
+   "dps": 527.52,
+   "dpsReload": 486.39,
+   "volley": 945.27,
+   "droneDps": 0,
+   "weapons": [
+    {
+     "kind": "missile",
+     "dps": 105.5,
+     "optimal": 25313,
+     "falloff": null,
+     "tracking": null,
+     "er": 93.75,
+     "ev": 189.38
+    },
+    {
+     "kind": "missile",
+     "dps": 105.5,
+     "optimal": 25313,
+     "falloff": null,
+     "tracking": null,
+     "er": 93.75,
+     "ev": 189.38
+    },
+    {
+     "kind": "missile",
+     "dps": 105.5,
+     "optimal": 25313,
+     "falloff": null,
+     "tracking": null,
+     "er": 93.75,
+     "ev": 189.38
+    },
+    {
+     "kind": "missile",
+     "dps": 105.5,
+     "optimal": 25313,
+     "falloff": null,
+     "tracking": null,
+     "er": 93.75,
+     "ev": 189.38
+    },
+    {
+     "kind": "missile",
+     "dps": 105.5,
+     "optimal": 25313,
+     "falloff": null,
+     "tracking": null,
+     "er": 93.75,
+     "ev": 189.38
+    }
+   ],
+   "hp": {
+    "shield": 10242.19,
+    "armor": 4843.75,
+    "hull": 1250
+   },
+   "resist": {
+    "shield": [
+     70.47,
+     64.56,
+     64.56,
+     70.47
+    ],
+    "armor": [
+     83,
+     58.56,
+     36.25,
+     23.5
+    ],
+    "hull": [
+     59.8,
+     59.8,
+     59.8,
+     59.8
+    ]
+   },
+   "ehp": 44391,
+   "shieldBoost": 0,
+   "armorRepair": 0,
+   "passiveRegen": 24.39,
+   "cap": {
+    "capacity": 1625,
+    "rechargeSec": 243.75,
+    "use": 7.1,
+    "stable": true,
+    "level": 0.772,
+    "lasts": null
+   },
+   "nav": {
+    "speed": 698.29,
+    "align": 9.5,
+    "sig": 204.75,
+    "warp": 4
+   },
+   "lock": {
+    "range": 81250,
+    "scan": 300,
+    "targets": 6,
+    "sensor": 20.4
+   },
+   "heat": [
+    2.4,
+    1.43,
+    2.11,
+    0.42,
+    0.42,
+    0.42,
+    0.42,
+    0.42
+   ]
+  },
+  "Future cruise active tank": {
+   "problems": 0,
+   "cpu": 756,
+   "power": 6483.8,
+   "dps": 729.29,
+   "dpsReload": 698.66,
+   "volley": 6161.32,
+   "droneDps": 0,
+   "weapons": [
+    {
+     "kind": "missile",
+     "dps": 182.32,
+     "optimal": 222075,
+     "falloff": null,
+     "tracking": null,
+     "er": 247.5,
+     "ev": 129.38
+    },
+    {
+     "kind": "missile",
+     "dps": 182.32,
+     "optimal": 222075,
+     "falloff": null,
+     "tracking": null,
+     "er": 247.5,
+     "ev": 129.38
+    },
+    {
+     "kind": "missile",
+     "dps": 182.32,
+     "optimal": 222075,
+     "falloff": null,
+     "tracking": null,
+     "er": 247.5,
+     "ev": 129.38
+    },
+    {
+     "kind": "missile",
+     "dps": 182.32,
+     "optimal": 222075,
+     "falloff": null,
+     "tracking": null,
+     "er": 247.5,
+     "ev": 129.38
+    }
+   ],
+   "hp": {
+    "shield": 11000,
+    "armor": 8375,
+    "hull": 9625
+   },
+   "resist": {
+    "shield": [
+     32.5,
+     59.5,
+     64.56,
+     66.25
+    ],
+    "armor": [
+     50,
+     58.75,
+     34.38,
+     10
+    ],
+    "hull": [
+     33,
+     33,
+     33,
+     33
+    ]
+   },
+   "ehp": 52768,
+   "shieldBoost": 258.06,
+   "armorRepair": 0,
+   "passiveRegen": 16.14,
+   "cap": {
+    "capacity": 9937.5,
+    "rechargeSec": 623.16,
+    "use": 77,
+    "stable": false,
+    "level": null,
+    "lasts": 205
+   },
+   "nav": {
+    "speed": 125,
+    "align": 11.32,
+    "sig": 450,
+    "warp": 3
+   },
+   "lock": {
+    "range": 154375,
+    "scan": 175,
+    "targets": 10,
+    "sensor": 27.6
+   },
+   "heat": [
+    2.1,
+    2.55,
+    1.27,
+    1.42,
+    1.42,
+    1.42,
+    1.42
+   ]
+  },
+  "Future passive recharge": {
+   "problems": 0,
+   "cpu": 298,
+   "power": 362,
+   "dps": 0,
+   "dpsReload": 0,
+   "volley": 0,
+   "droneDps": 0,
+   "weapons": [],
+   "hp": {
+    "shield": 16625,
+    "armor": 4062.5,
+    "hull": 4687.5
+   },
+   "resist": {
+    "shield": [
+     61.25,
+     69,
+     76.75,
+     80.63
+    ],
+    "armor": [
+     50,
+     45,
+     25,
+     10
+    ],
+    "hull": [
+     33,
+     33,
+     33,
+     33
+    ]
+   },
+   "ehp": 72196,
+   "shieldBoost": 0,
+   "armorRepair": 0,
+   "passiveRegen": 244.34,
+   "cap": {
+    "capacity": 3125,
+    "rechargeSec": 1556.96,
+    "use": 6.4,
+    "stable": false,
+    "level": null,
+    "lasts": 1280
+   },
+   "nav": {
+    "speed": 187.5,
+    "align": 8.21,
+    "sig": 416.95,
+    "warp": 3.5
+   },
+   "lock": {
+    "range": 81250,
+    "scan": 243.75,
+    "targets": 8,
+    "sensor": 22.8
+   },
+   "heat": [
+    2.55,
+    2.55
+   ]
+  },
+  "Future offline launcher": {
+   "problems": 0,
+   "cpu": 77.5,
+   "power": 102.7,
+   "dps": 79.41,
+   "dpsReload": 75.54,
+   "volley": 234.89,
+   "droneDps": 0,
+   "weapons": [
+    {
+     "kind": "missile",
+     "dps": 79.41,
+     "optimal": 25313,
+     "falloff": null,
+     "tracking": null,
+     "er": 161.25,
+     "ev": 130.5
+    }
+   ],
+   "hp": {
+    "shield": 2125,
+    "armor": 1500,
+    "hull": 1750
+   },
+   "resist": {
+    "shield": [
+     0,
+     20,
+     40,
+     50
+    ],
+    "armor": [
+     50,
+     45,
+     25,
+     10
+    ],
+    "hull": [
+     33,
+     33,
+     33,
+     33
+    ]
+   },
+   "ehp": 7765,
+   "shieldBoost": 0,
+   "armorRepair": 0,
+   "passiveRegen": 5.67,
+   "cap": {
+    "capacity": 1562.5,
+    "rechargeSec": 333.75,
+    "use": 0,
+    "stable": true,
+    "level": 1,
+    "lasts": null
+   },
+   "nav": {
+    "speed": 287.5,
+    "align": 5.24,
+    "sig": 125,
+    "warp": 4
+   },
+   "lock": {
+    "range": 71875,
+    "scan": 337.5,
+    "targets": 6,
+    "sensor": 19.2
+   },
+   "heat": [
+    0.75,
+    0.75
+   ]
   }
  },
  "fights": {
   "Rifter mirror at 1.5 km orbit": {
    "winner": "both",
-   "end": 15.4,
+   "end": 18.4,
    "a": {
-    "shieldDown": 8,
-    "armorDown": 11.2,
-    "dead": 15.4,
-    "dealt": 1660,
+    "shieldDown": 9.6,
+    "armorDown": 12.8,
+    "dead": 18.4,
+    "dealt": 1664,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.905
+     "c": 0.891
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 8,
-    "armorDown": 11.2,
-    "dead": 15.4,
-    "dealt": 1660,
+    "shieldDown": 9.6,
+    "armorDown": 12.8,
+    "dead": 18.4,
+    "dealt": 1664,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.905
+     "c": 0.891
     },
     "burnt": 0
    },
    "events": [
     "2.8 a locked",
     "2.8 b locked",
-    "8.0 b shieldDown",
-    "8.0 a shieldDown",
-    "11.2 b armorDown",
-    "11.2 a armorDown",
-    "15.4 a dead",
-    "15.4 b dead"
+    "9.6 b shieldDown",
+    "9.6 a shieldDown",
+    "12.8 b armorDown",
+    "12.8 a armorDown",
+    "18.4 a dead",
+    "18.4 b dead"
    ]
   },
   "Rifter mirror, you overheat until burnt": {
    "winner": "a",
-   "end": 14.2,
+   "end": 17.2,
    "a": {
-    "shieldDown": 8,
-    "armorDown": 11.2,
+    "shieldDown": 9.6,
+    "armorDown": 14,
     "dead": null,
-    "dealt": 1658,
+    "dealt": 1662,
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.333,
-     "c": 0.917
+     "h": 0.309,
+     "c": 0.913
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 7,
-    "armorDown": 10.2,
-    "dead": 14.2,
-    "dealt": 1515,
+    "shieldDown": 8.4,
+    "armorDown": 11.8,
+    "dead": 17.2,
+    "dealt": 1529,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.917
+     "c": 0.913
     },
     "burnt": 0
    },
    "events": [
     "2.8 a locked",
     "2.8 b locked",
-    "7.0 b shieldDown",
-    "8.0 a shieldDown",
-    "10.2 b armorDown",
-    "11.2 a armorDown",
-    "14.2 b dead"
+    "8.4 b shieldDown",
+    "9.6 a shieldDown",
+    "11.8 b armorDown",
+    "14.0 a armorDown",
+    "17.2 b dead"
    ]
   },
   "Merlin vs Kestrel, Kestrel kites at 15 km": {
    "winner": "b",
-   "end": 138.8,
+   "end": 89.6,
    "a": {
-    "shieldDown": 106.6,
-    "armorDown": 114,
-    "dead": 138.8,
-    "dealt": 335,
+    "shieldDown": 67.4,
+    "armorDown": 74.8,
+    "dead": 89.6,
+    "dealt": 243,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.867
+     "c": 0.878
     },
     "burnt": 0
    },
@@ -3405,50 +3721,49 @@
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 5245,
+    "dealt": 3344,
     "left": {
-     "s": 0.941,
+     "s": 0.948,
      "a": 1,
      "h": 1,
-     "c": 0.956
+     "c": 0.963
     },
     "burnt": 0
    },
    "events": [
-    "2.4 b locked",
     "2.6 a locked",
-    "106.6 a shieldDown",
-    "114.0 a armorDown",
-    "123.2 b reload",
-    "138.8 a dead"
+    "2.6 b locked",
+    "67.4 a shieldDown",
+    "74.8 a armorDown",
+    "89.6 a dead"
    ]
   },
   "Tristan vs Punisher brawl": {
    "winner": "a",
-   "end": 51.8,
+   "end": 39.8,
    "a": {
     "shieldDown": 5,
     "armorDown": null,
     "dead": null,
-    "dealt": 3103,
+    "dealt": 3097,
     "left": {
      "s": 0,
-     "a": 0.972,
+     "a": 0.941,
      "h": 1,
-     "c": 0.274
+     "c": 0.399
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 7.4,
-    "armorDown": 43.8,
-    "dead": 51.8,
-    "dealt": 777,
+    "shieldDown": 5.2,
+    "armorDown": 35.8,
+    "dead": 39.8,
+    "dealt": 718,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.779
+     "c": 0.787
     },
     "burnt": 0
    },
@@ -3456,9 +3771,9 @@
     "2.6 b locked",
     "3.0 a locked",
     "5.0 a shieldDown",
-    "7.4 b shieldDown",
-    "43.8 b armorDown",
-    "51.8 b dead"
+    "5.2 b shieldDown",
+    "35.8 b armorDown",
+    "39.8 b dead"
    ]
   },
   "Thorax vs Rupture brawl, both heat safely": {
@@ -3509,7 +3824,7 @@
     "shieldDown": 104,
     "armorDown": 116,
     "dead": 128,
-    "dealt": 10969,
+    "dealt": 10945,
     "left": {
      "s": 0,
      "a": 0,
@@ -3520,14 +3835,14 @@
    },
    "b": {
     "shieldDown": 16.4,
-    "armorDown": 53,
+    "armorDown": 47.8,
     "dead": null,
     "dealt": 18684,
     "left": {
      "s": 0,
-     "a": 0.062,
-     "h": 0.81,
-     "c": 0.054
+     "a": 0,
+     "h": 0.499,
+     "c": 0.21
     },
     "burnt": 0
    },
@@ -3535,7 +3850,7 @@
     "2.0 b locked",
     "3.8 a locked",
     "16.4 b shieldDown",
-    "53.0 b armorDown",
+    "47.8 b armorDown",
     "53.6 a reload",
     "104.0 a shieldDown",
     "116.0 a armorDown",
@@ -3543,74 +3858,71 @@
    ]
   },
   "Drake vs Hurricane, neuts on": {
-   "winner": "b",
-   "end": 160,
+   "winner": "a",
+   "end": 129,
    "a": {
-    "shieldDown": 130.8,
-    "armorDown": 142,
-    "dead": 160,
-    "dealt": 31059,
+    "shieldDown": 119.4,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 25394,
     "left": {
      "s": 0,
-     "a": 0,
-     "h": 0,
+     "a": 0.125,
+     "h": 1,
      "c": 0.005
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 124.4,
-    "armorDown": 144.6,
-    "dead": null,
-    "dealt": 34672,
+    "shieldDown": 84.6,
+    "armorDown": 104.2,
+    "dead": 129,
+    "dealt": 27471,
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.262,
-     "c": 0.01
+     "h": 0,
+     "c": 0.155
     },
     "burnt": 0
    },
    "events": [
     "2.2 b locked",
     "2.6 a locked",
-    "100.0 a capEmpty",
-    "104.6 a propBlocked",
-    "124.4 b shieldDown",
-    "130.8 a shieldDown",
-    "142.0 a armorDown",
-    "144.6 b armorDown",
-    "146.2 b capEmpty",
-    "149.8 a propBlocked",
-    "160.0 a dead"
+    "84.6 b shieldDown",
+    "87.6 a capEmpty",
+    "94.4 a propBlocked",
+    "104.2 b armorDown",
+    "119.4 a shieldDown",
+    "129.0 b dead"
    ]
   },
   "Brutix (RAH, cap booster) vs Omen": {
    "winner": "a",
-   "end": 43.2,
+   "end": 48,
    "a": {
     "shieldDown": 18,
     "armorDown": null,
     "dead": null,
-    "dealt": 15748,
+    "dealt": 11192,
     "left": {
      "s": 0,
-     "a": 0.975,
+     "a": 0.95,
      "h": 1,
-     "c": 0.707
+     "c": 0.691
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 6.4,
-    "armorDown": 38.4,
-    "dead": 43.2,
-    "dealt": 6679,
+    "shieldDown": 10.4,
+    "armorDown": 42.8,
+    "dead": 48,
+    "dealt": 6960,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.754
+     "c": 0.746
     },
     "burnt": 0
    },
@@ -3619,79 +3931,78 @@
     "2.0 a propBlocked",
     "3.2 a locked",
     "3.4 b propBlocked",
-    "6.4 b shieldDown",
+    "10.4 b shieldDown",
     "18.0 a shieldDown",
     "26.2 a capBoosterReload",
-    "38.4 b armorDown",
-    "43.2 b dead"
+    "42.8 b armorDown",
+    "48.0 b dead"
    ]
   },
   "Gila vs Ishtar, drones": {
    "winner": "a",
-   "end": 409.2,
+   "end": 209.4,
    "a": {
-    "shieldDown": 367.2,
+    "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 23734,
+    "dealt": 13613,
     "left": {
-     "s": 0,
-     "a": 0.49,
+     "s": 0.152,
+     "a": 1,
      "h": 1,
-     "c": 0.017
+     "c": 0.001
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 373.2,
-    "armorDown": 397.2,
-    "dead": 409.2,
-    "dealt": 11715,
+    "shieldDown": 173.4,
+    "armorDown": 197.4,
+    "dead": 209.4,
+    "dealt": 8322,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.509
+     "c": 0.53
     },
     "burnt": 0
    },
    "events": [
-    "2.2 a locked",
+    "2.4 a locked",
     "3.4 b locked",
-    "84.0 a reload",
-    "180.0 a capEmpty",
-    "367.2 a shieldDown",
-    "373.2 b shieldDown",
-    "397.2 b armorDown",
-    "409.2 b dead"
+    "84.2 a reload",
+    "124.4 a capEmpty",
+    "173.4 b shieldDown",
+    "197.4 b armorDown",
+    "209.4 b dead"
    ]
   },
   "Apocalypse vs Maelstrom at 30 km": {
-   "winner": "b",
-   "end": 197.2,
+   "winner": "a",
+   "end": 211.2,
    "a": {
     "shieldDown": 3.8,
-    "armorDown": 175.8,
-    "dead": 197.2,
-    "dealt": 51243,
+    "armorDown": 197.2,
+    "dead": null,
+    "dealt": 55566,
     "left": {
-     "s": 0,
+     "s": 0.001,
      "a": 0,
-     "h": 0,
-     "c": 0.919
+     "h": 0.259,
+     "c": 0.911
     },
     "burnt": 0
    },
    "b": {
     "shieldDown": 132.8,
     "armorDown": 174.4,
-    "dead": null,
-    "dealt": 60119,
+    "dead": 211.2,
+    "dealt": 57629,
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.447,
-     "c": 0.386
+     "h": 0,
+     "c": 0.328
     },
     "burnt": 0
    },
@@ -3702,8 +4013,8 @@
     "109.8 a capBoosterReload",
     "132.8 b shieldDown",
     "174.4 b armorDown",
-    "175.8 a armorDown",
-    "197.2 a dead"
+    "197.2 a armorDown",
+    "211.2 b dead"
    ]
   },
   "Tengu vs Cerberus": {
@@ -3713,7 +4024,7 @@
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 19956,
+    "dealt": 19958,
     "left": {
      "s": 0.171,
      "a": 1,
@@ -3890,6 +4201,118 @@
    "events": [
     "2.0 b locked",
     "4.0 a locked"
+   ]
+  },
+  "Tengu vs Loki HAM, propulsion disabled at the start": {
+   "winner": "a",
+   "end": 72.6,
+   "a": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 17152,
+    "left": {
+     "s": 0.571,
+     "a": 1,
+     "h": 1,
+     "c": 0.777
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": 54.8,
+    "armorDown": 68.2,
+    "dead": 72.6,
+    "dealt": 10329,
+    "left": {
+     "s": 0,
+     "a": 0,
+     "h": 0,
+     "c": 0.827
+    },
+    "burnt": 0
+   },
+   "events": [
+    "3.4 b locked",
+    "4.4 a locked",
+    "54.8 b shieldDown",
+    "68.2 b armorDown",
+    "72.6 b dead"
+   ]
+  },
+  "Cruise Golem vs passive Drake": {
+   "winner": null,
+   "end": 900,
+   "a": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 146104,
+    "left": {
+     "s": 1,
+     "a": 1,
+     "h": 1,
+     "c": 0.935
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 0,
+    "left": {
+     "s": 0.631,
+     "a": 1,
+     "h": 1,
+     "c": 0.231
+    },
+    "burnt": 0
+   },
+   "events": [
+    "3.6 b locked",
+    "5.2 a locked",
+    "225.0 a reload"
+   ]
+  },
+  "Loki vs Tengu, safe heat": {
+   "winner": "b",
+   "end": 149.2,
+   "a": {
+    "shieldDown": 117.8,
+    "armorDown": 140.2,
+    "dead": 149.2,
+    "dealt": 22611,
+    "left": {
+     "s": 0,
+     "a": 0,
+     "h": 0,
+     "c": 0.8
+    },
+    "burnt": 0
+   },
+   "b": {
+    "shieldDown": null,
+    "armorDown": null,
+    "dead": null,
+    "dealt": 18252,
+    "left": {
+     "s": 0.174,
+     "a": 1,
+     "h": 1,
+     "c": 0.303
+    },
+    "burnt": 0
+   },
+   "events": [
+    "2.2 a locked",
+    "4.4 b locked",
+    "52.6 a heatOff",
+    "80.0 a heatOff",
+    "109.6 a reload",
+    "117.8 a shieldDown",
+    "140.2 a armorDown",
+    "149.2 a dead"
    ]
   }
  }

@@ -517,6 +517,12 @@ export function defaults(a: CombatPilot, b: CombatPilot): { speedA: number; spee
   return { speedA: sa.navigation.maxVelocity, speedB: sb.navigation.maxVelocity, sigA: sa.navigation.signatureRadius, sigB: sb.navigation.signatureRadius }
 }
 
+// Applying propulsion in CombatWindow sets the speed dial to the rounded opening
+// maximum. This also accounts for an MWD blocked by a scrambler at the start.
+function appliedSpeed(me: Side, them: Side, sc: CombatScenario, on: boolean): number {
+  return Math.round(sideState(me, them, sc.distance, on, sc.ewarB !== false, 0).maxVelocity)
+}
+
 /** Ranges to try, up to what the weapons reach; a fit with only flying drones has no such limit. */
 const RANGE_STEPS = [1, 2.5, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250].map((km) => km * 1000)
 
@@ -561,7 +567,7 @@ export async function advise(a: CombatPilot, b: CombatPilot, sc: CombatScenario)
   // Overheating stays as set for both: the search picks ammo, range and flying, not how hard to push the modules.
   const heatA: HeatPolicy = sc.heatA ?? (baseA.fittedHot ? 'burn' : 'off')
   const heatB: HeatPolicy = sc.heatB ?? (B.fittedHot ? 'burn' : 'off')
-  const mine = (c: Candidate): Orders => ({ behavior: c.behavior, range: c.range, heading: sc.headingA, speed: 1e6, wantProp: c.prop, useEwar: sc.ewarA !== false, sig: sc.sigA, heat: heatA, heatOnly: sc.heatOnlyA })
+  const mine = (c: Candidate): Orders => ({ behavior: c.behavior, range: c.range, heading: sc.headingA, speed: appliedSpeed(sideFor(c.ammo), B, sc, c.prop), wantProp: c.prop, useEwar: sc.ewarA !== false, sig: sc.sigA, heat: heatA, heatOnly: sc.heatOnlyA })
   const theirs: Orders = { behavior: sc.behaviorB ?? 'free', range: sc.rangeB ?? sc.distance, heading: sc.headingB, speed: sc.speedB, wantProp: wantB, useEwar: sc.ewarB !== false, sig: sc.sigB, heat: heatB, heatOnly: sc.heatOnlyB }
   const fightAgainst = (c: Candidate, opp: Orders): Timeline => runTimeline(combatant(sideFor(c.ammo), c.prop), enemy, mine(c), opp, sc.distance)
 
@@ -597,6 +603,7 @@ export async function advise(a: CombatPilot, b: CombatPilot, sc: CombatScenario)
     alternatives: found.alternatives,
     ifOpponent: { rushes: reaction({ ...flat, behavior: 'approach', range: 500 }), kites: reaction({ ...flat, behavior: 'keep', range: kiteRange }), kiteRange },
     problems: fightProblems(now),
+    exhaustive: found.exhaustive,
     tried: found.tried
   }
 }
@@ -679,7 +686,7 @@ export async function explore(a: CombatPilot, b: CombatPilot, sc: CombatScenario
     // How hard to push the modules.
     if (A.heatable().length) for (const policy of ['off', 'safe', 'burn'] as const) if (policy !== heatA) await lever({ kind: 'heat', policy }, you, mine(sc.distance, { heat: policy }))
     // Propulsion on or off.
-    if (A.prop) await lever({ kind: 'prop', on: !wantA, typeId: A.prop.typeId }, combatant(A, !wantA), mine(sc.distance, { wantProp: !wantA }))
+    if (A.prop) await lever({ kind: 'prop', on: !wantA, typeId: A.prop.typeId }, combatant(A, !wantA), mine(sc.distance, { wantProp: !wantA, speed: appliedSpeed(A, B, sc, !wantA) }))
     // The range you hold (an orbit stays an orbit).
     const behavior = sc.behaviorA === 'orbit' ? 'orbit' : 'keep'
     const held = sc.rangeA ?? sc.distance

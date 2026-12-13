@@ -4,9 +4,12 @@
 //
 // Bundled and run by tools/check/golden.mjs (the engine's main-process imports are swapped for a file-based SDE).
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { calculate } from '../../src/main/dogma/stats'
-import { simulate } from '../../src/main/dogma/combat'
+import { simulate, explore } from '../../src/main/dogma/combat'
+import { summarize } from '../../src/shared/combatCompare'
+import type { CombatScenario } from '../../src/shared/combat'
+import assert from 'node:assert/strict'
 import type { FitSpec, ModuleState, Slot } from '../../src/shared/fit'
 import type { SdeDb } from '../../src/shared/sde'
 import { db } from './golden-shim'
@@ -106,10 +109,11 @@ function parseEft(text: string, d: SdeDb): { fits: FitSpec[]; unknown: string[] 
 const r = (v: number | undefined, digits = 2): number | null => (v === undefined || !Number.isFinite(v) ? null : Number(v.toFixed(digits)))
 const res = (a: number[]) => a.map((x) => r(x * 100, 2))
 
-function fitFigures(spec: FitSpec) {
-  const s = calculate(db, spec, { mode: 'all5' })
+function fitFigures(spec: FitSpec, level = 5) {
+  const s = calculate(db, spec, { mode: 'all5', level })
+  if (level === 5 && s.problems.length) throw new Error(spec.name + ' — ' + s.problems.join(', '))
   return {
-    problems: s.modules.flatMap((m) => m.problems).length,
+    problems: s.problems.length,
     cpu: r(s.ship.cpu.used),
     power: r(s.ship.power.used),
     dps: r(s.offense.totalDps),
@@ -130,8 +134,8 @@ function fitFigures(spec: FitSpec) {
   }
 }
 
-function fightFigures(a: FitSpec, b: FitSpec, sc: Record<string, unknown>) {
-  const res = simulate({ fit: a, skills: { mode: 'all5' } }, { fit: b, skills: { mode: 'all5' } }, sc as never)
+function fightFigures(a: FitSpec, b: FitSpec, sc: CombatScenario) {
+  const res = simulate({ fit: a, skills: { mode: 'all5' } }, { fit: b, skills: { mode: 'all5' } }, sc)
   const tl = res.timeline
   const side = (o: typeof tl.a) => ({
     shieldDown: r(o.shieldDown ?? undefined, 1),
@@ -165,8 +169,19 @@ if (dupes.length) {
   console.log(`Fit names used twice in fits.eft: ${[...new Set(dupes)].join(', ')}`)
   process.exit(2)
 }
+// A ship-wide slot error must never disappear into an updated golden snapshot.
+const overloaded = fits.find(f => f.name === 'Golden T3 HAM')
+assert.ok(overloaded)
+const extraMid = overloaded.modules.find(m => m.slot === 'med')
+assert.ok(extraMid)
+assert.throws(() => fitFigures({ ...overloaded, modules: [...overloaded.modules, extraMid] }), /слотах/)
+const exportIndex = process.argv.indexOf('--export-fits')
+if (exportIndex !== -1) {
+  writeFileSync(process.argv[exportIndex + 1], JSON.stringify(fits, null, 2))
+  process.exit(0)
+}
 const byFit = new Map(fits.map((f) => [f.name, f]))
-const fights = JSON.parse(readFileSync(`${ROOT}/tests/golden/fights.json`, 'utf8')) as { name: string; a: string; b: string; sc: Record<string, unknown> }[]
+const fights = JSON.parse(readFileSync(`${ROOT}/tests/golden/fights.json`, 'utf8')) as { name: string; a: string; b: string; sc: CombatScenario }[]
 
 const now = {
   sde: db.build,
@@ -181,7 +196,63 @@ const now = {
   )
 }
 
-if (UPDATE || !existsSync(EXPECTED)) {
+const gardes = calculate(db, byFit.get('Golden sentries')!, { mode: 'all5' }).offense.weapons
+assert.equal(gardes.find(w => w.kind === 'drone' && (w.speed ?? 0) < 1)?.optimalSigRadius, 400)
+
+// Re-run a real What If propulsion change with the exact speed the UI selects after Apply.
+const example = fights.find(x => x.a === 'Golden T3 HAM' && x.b === 'Future HAM Loki' && x.sc.propA === false)
+assert.ok(example, 'Missing Tengu propulsion test case')
+const pilot = (name: string) => ({ fit: byFit.get(name)!, skills: { mode: 'all5' as const } })
+const attacker = pilot(example.a)
+const defender = pilot(example.b)
+const scenario = example.sc
+const preview = await explore(attacker, defender, scenario)
+const prop = preview?.levers.find(x => x.lever.kind === 'prop')
+assert.ok(prop && prop.lever.kind === 'prop' && prop.lever.on)
+const toggled = { ...scenario, propA: prop.lever.on }
+const speedA = Math.round(simulate(attacker, defender, toggled).a.maxVelocity)
+assert.notEqual(speedA, scenario.speedA)
+assert.deepEqual(prop.summary, summarize(simulate(attacker, defender, { ...toggled, speedA })), 'Propulsion preview differs from Apply')
+
+// These independent figures never change on --update. Validate the subset
+// Pyfa measures the same way and report the different capacitor conventions.
+const reference = JSON.parse(readFileSync(`${ROOT}/tests/golden/pyfa-2.71.0.json`, 'utf8'))
+let compared = 0
+const capDiff = { level: 0, lasts: 0 }
+function checkReference(path: string, ref: unknown, actual: unknown): void {
+  if (ref !== null && typeof ref === 'object') {
+    assert.ok(actual && typeof actual === 'object', path)
+    if (Array.isArray(ref)) assert.ok(Array.isArray(actual) && actual.length === ref.length, path)
+    for (const [k, v] of Object.entries(ref)) checkReference(path + '.' + k, v, (actual as Record<string, unknown>)[k])
+    return
+  }
+  if (typeof ref === 'number') {
+    assert.ok(typeof actual === 'number' && Number.isFinite(actual), path)
+    const delta = Math.abs(actual - ref)
+    const key = path.split('.').pop()!
+    if (key === 'level' || key === 'lasts') {
+      capDiff[key] = Math.max(capDiff[key], delta)
+      return
+    }
+    // Figures above are rounded to two decimals, or whole HP and metres.
+    // Pyfa also rounds CPU/PG per module before summing.
+    const tolerance = key === 'ehp' || key === 'range' ? 0.500001 : key === 'cpu' || key === 'power' ? 0.05 : 0.005001
+    assert.ok(delta <= tolerance, `${path}: Pyfa ${ref}, Canopus ${actual}`)
+  } else assert.equal(actual, ref, path)
+  if (ref !== null) compared++
+}
+
+for (const level of [4, 5]) {
+  assert.deepEqual(Object.keys(reference[level]).sort(), [...byFit.keys()].sort(), 'Pyfa reference fit list')
+  for (const fit of fits) {
+    const result = level === 5 ? now.fits[fit.name] : fitFigures(fit, level)
+    checkReference(`L${level} ${fit.name}`, reference[level][fit.name], result)
+  }
+}
+console.log(`Pyfa 2.71.0: ${compared} matching checks across ${fits.length} fits at IV and V.`)
+console.log(`Capacitor timing (informational): max difference ${(100 * capDiff.level).toFixed(2)} percentage points, ${capDiff.lasts.toFixed(2)} s.`)
+
+if (UPDATE) {
   writeFileSync(EXPECTED, JSON.stringify(now, null, 1) + '\n')
   console.log(`Golden figures written: ${fits.length} fits, ${fights.length} fights (SDE ${db.build}).`)
   process.exit(0)
@@ -191,11 +262,9 @@ const was = JSON.parse(readFileSync(EXPECTED, 'utf8'))
 const changes: string[] = []
 diff('fits', was.fits, now.fits, changes)
 diff('fights', was.fights, now.fights, changes)
-const problems = Object.entries(now.fits).filter(([, f]) => f.problems > 0).map(([n, f]) => `${n}: ${f.problems} fitting problems`)
-if (problems.length) console.log(`Fits that don't fit (fix fits.eft):\n  ${problems.join('\n  ')}`)
 if (!changes.length) {
   console.log(`Golden OK: ${fits.length} fits, ${fights.length} fights match (SDE ${db.build}).`)
-  process.exit(problems.length ? 1 : 0)
+  process.exit(0)
 }
 if (was.sde !== db.build) console.log(`Note: the figures were recorded on SDE ${was.sde}, this is ${db.build} — a balance patch moves numbers too.`)
 console.log(`Golden figures changed (${changes.length}):`)

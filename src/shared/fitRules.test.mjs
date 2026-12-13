@@ -32,3 +32,25 @@ test('drones launched from an import stop at the bandwidth and at five', () => {
   // Unknown bandwidth: nothing to go by, keep the old limit of five.
   assert.deepEqual(launchDrones([{ count: 8, bandwidth: 0 }], 0, 5), [5])
 })
+
+test('a ready injector waits for room and its reload starts when actually used', () => {
+  const draw = { need: 60, cycle: 1 }
+  const injector = { need: -100, cycle: 1, shots: 1, reloadSec: 9 }
+  // 200 GJ, two draws leave 80. Inject to 180 at t=1 and pay three more draws.
+  // A wasted charge at t=0 would fail at t=3 or t=4 depending on module order.
+  for (const mods of [[draw, injector], [injector, draw]]) {
+    assert.equal(capacitorStability(200, NO_REGEN, mods).lastsSec, 5)
+  }
+})
+
+test('injection can cover an otherwise unpaid activation without exceeding capacity', () => {
+  const injector = { need: -100, cycle: 3 }
+  assert.equal(capacitorStability(100, NO_REGEN, [injector, { need: 80, cycle: 1 }]).lastsSec, 2)
+  assert.equal(capacitorStability(100, NO_REGEN, [injector, { need: 101, cycle: 1 }]).lastsSec, 0)
+})
+
+test('surplus injection per second does not imply a permanently full capacitor', () => {
+  const r = capacitorStability(1000, 1e9, [{ need: 100, cycle: 1 }, { need: -500, cycle: 4 }])
+  assert.equal(r.stable, true)
+  assert.ok(r.stableLevel > 0.3 && r.stableLevel < 0.65)
+})

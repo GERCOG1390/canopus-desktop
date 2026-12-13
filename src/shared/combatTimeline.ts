@@ -40,7 +40,9 @@ export const isSentry = (w: Pick<WeaponStats, 'kind' | 'speed'>): boolean => w.k
 
 function gunnery(w: WeaponStats, g: Geometry): { factor: number; limit?: string } {
   const angular = g.transversal / Math.max(g.distance, 1)
-  const trackingTerm = w.tracking && g.targetSig > 0 ? ((angular * TURRET_SIG_RESOLUTION) / (w.tracking * g.targetSig)) ** 2 : 0
+  // Sentries carry their native tracking value (e.g. 400 m for Garde II).
+  const resolution = w.optimalSigRadius ?? TURRET_SIG_RESOLUTION
+  const trackingTerm = w.tracking && g.targetSig > 0 ? ((angular * resolution) / (w.tracking * g.targetSig)) ** 2 : 0
   const beyond = Math.max(0, g.distance - (w.optimal ?? 0))
   const rangeTerm = beyond > 0 ? (w.falloff ? (beyond / w.falloff) ** 2 : Infinity) : 0
   const factor = turretMultiplier(0.5 ** (trackingTerm + rangeTerm))
