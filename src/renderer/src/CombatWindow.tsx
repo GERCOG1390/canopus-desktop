@@ -1266,6 +1266,7 @@ function ReplayStage({ r, base, fits, sc, set, maxSpeed }: {
             <span className="replay-mode">{!frame ? 'Расстановка' : preview !== null ? 'Просмотр' : frame.t >= tl.end ? 'Бой завершён' : playing ? 'Повтор' : 'Пауза'}</span>
             {latest && current && <button className="replay-event" onClick={() => seek(latest.t)}
               title={current.map(e => translate(e.side === 'a' ? 'Вы' : 'Противник') + ' · ' + translate(EVENT_TEXT[e.kind])).join(' / ')}>
+              <span className="muted">последнее событие</span>
               <time>{clock(latest.t)}</time>
               <b className={latest.side === 'a' ? 'legend-a' : 'legend-b'}>{latest.side === 'a' ? 'Вы' : 'Противник'}</b>
               <span>{translate(EVENT_TEXT[latest.kind])}{latest.count && ` ×${latest.count}`}</span>
@@ -1328,7 +1329,7 @@ function ReplayMeters({ r, frame }: { r: CombatResult; frame: TimelinePoint | nu
       <div className="replay-gap">
         <span>Дистанция</span>
         <b>{km(frame?.distance ?? r.timeline.series[0].distance)}</b>
-        <span title="Поперечная скорость">{Math.round(frame?.transversal ?? r.transversal)} м/с</span>
+        <span title="Поперечная скорость">поперечная {Math.round(frame?.transversal ?? r.transversal)} м/с</span>
       </div>
       {pilot('b')}
     </div>

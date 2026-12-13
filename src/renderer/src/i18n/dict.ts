@@ -30,6 +30,8 @@ export const EXACT: Record<string, string> = {
   'Повтор': 'Replay',
   'Бой завершён': 'Fight ended',
   'Поперечная скорость': 'Transversal speed',
+  'поперечная': 'transversal',
+  'последнее событие': 'last event',
   'Резисты и HP': 'Resists and HP',
   'Сейчас ни одна кампания не идёт: ниже завершившиеся.': 'No campaign is running now: finished ones below.',
   'Проиграть бой': 'Replay the fight',
