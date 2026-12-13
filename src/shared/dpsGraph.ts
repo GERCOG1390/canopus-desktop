@@ -58,20 +58,20 @@ export function appliedAt(stats: FitStats, target: GraphTarget, distance: number
   const mods = target.ownEwar ? ewarModules(stats) : []
   const speed = target.speed * stackedMultiplier(mods, 'web', distance)
   const sig = target.sig * stackedMultiplier(mods, 'paint', distance)
-  // Velocities along the line from shooter to target (x) and across it (y): what the target gains on the shooter
-  // is the receding speed, the sideways difference is the transversal.
+  // Relative transversal matters for turrets. A deployed sentry and an in-flight missile
+  // are independent of the pilot's velocity.
   const rad = (deg: number) => (Math.max(0, Math.min(180, deg)) * Math.PI) / 180
   const tx = speed * Math.cos(rad(target.angle))
   const ty = speed * Math.sin(rad(target.angle))
   const own = target.shooterSpeed ?? 0
-  const sx = own * Math.cos(rad(target.shooterAngle ?? 0))
   const sy = own * Math.sin(rad(target.shooterAngle ?? 0))
   const geometry = {
     distance,
     transversal: Math.abs(ty - sy),
     targetSpeed: speed,
     targetSig: sig,
-    receding: tx - sx
+    targetTransversal: Math.abs(ty),
+    receding: tx
   }
   const byKind: GraphPoint['byKind'] = {}
   let dps = 0

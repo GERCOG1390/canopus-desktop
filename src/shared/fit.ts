@@ -160,7 +160,7 @@ export interface HeatHull {
 export type TacticalModule =
   | { kind: 'web' | 'paint'; strength: number; range: number; falloff: number }
   | { kind: 'scram' | 'point'; strength: number; range: number }
-  | { kind: 'neut' | 'nos'; amount: number; range: number; falloff: number; cycle: number }
+  | { kind: 'neut' | 'nos'; amount: number; sigRes?: number; nosOverride?: boolean; range: number; falloff: number; cycle: number }
   /**
    * Tracking disruptor (turrets: range, falloff, tracking) or guidance disruptor (missiles: velocity, flight time,
    * explosion velocity, explosion radius): each a change in %, with its script loaded.

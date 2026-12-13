@@ -79,10 +79,10 @@ test("a shooter flying alongside the target cancels its transversal", () => {
   assert.ok(alongside > 99 && alone < alongside, `${alone} < ${alongside}`)
 })
 
-test('a shooter chasing a target that flies away keeps its missiles in reach', () => {
+test('moving the launcher cannot extend a volley already in flight', () => {
   const away = { sig: 100_000, speed: 1_000, angle: 0, ownEwar: false }
   close(appliedAt(fit({ weapons: [missile] }), away, 35_000).dps, 0)
-  close(appliedAt(fit({ weapons: [missile] }), { ...away, shooterSpeed: 1_000, shooterAngle: 0 }, 35_000).dps, 100)
+  close(appliedAt(fit({ weapons: [missile] }), { ...away, shooterSpeed: 1_000, shooterAngle: 0 }, 35_000).dps, 0)
 })
 
 test('the graph can run along the target speed or signature at one distance', () => {
@@ -92,4 +92,11 @@ test('the graph can run along the target speed or signature at one distance', ()
   assert.ok(bySpeed[0].dps >= bySpeed[20].dps)
   const bySig = curveAlong(fit({ weapons: [missile] }), t, 'sig', 400, 10_000, 20)
   assert.ok(bySig[20].dps >= bySig[1].dps)
+})
+
+test('sentry tracking does not inherit pilot movement', () => {
+  const sentry = { ...gun, kind: 'drone', speed: 0, tracking: 0.01, optimalSigRadius: 400 }
+  const target = { ...still, sig: 100 }
+  const stats = fit({ weapons: [sentry] })
+  close(appliedAt(stats, { ...target, shooterSpeed: 1000, shooterAngle: 90 }, 5000).dps, appliedAt(stats, target, 5000).dps)
 })

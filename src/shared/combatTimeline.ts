@@ -9,6 +9,7 @@
 // module (a damage control, a heat sink) took with it.
 
 import type { LayerStats, TacticalModule, WeaponStats } from './fit'
+import { neutBite } from './projectedRules.ts'
 import { HeatState, type HeatPolicy, type HeatSpec } from './heat.ts'
 
 // ---------- One shot at one moment: the game's formulas ----------
@@ -31,7 +32,9 @@ export interface Geometry {
   /** Target's own speed (for missiles and drones), m/s */
   targetSpeed: number
   targetSig: number
-  /** How fast the target moves away from the shooter, m/s (negative when closing in) */
+  /** Transversal in the frame of a stationary sentry. */
+  targetTransversal?: number
+  /** Target velocity projected onto the launch direction, m/s. */
   receding: number
 }
 
@@ -52,7 +55,8 @@ function gunnery(w: WeaponStats, g: Geometry): { factor: number; limit?: string 
 
 /** Share of a weapon's damage that lands, and what limits it. */
 export function application(w: WeaponStats, g: Geometry): { factor: number; limit?: string } {
-  if (w.kind === 'turret' || isSentry(w)) return gunnery(w, g)
+  if (w.kind === 'turret') return gunnery(w, g)
+  if (isSentry(w)) return gunnery(w, { ...g, transversal: g.targetTransversal ?? g.transversal })
   if (w.kind === 'smartbomb') return g.distance <= (w.optimal ?? 0) ? { factor: 1 } : { factor: 0, limit: 'вне радиуса смартбомбы' }
   if (w.kind === 'missile' || w.kind === 'vorton') {
     // A missile chasing a target that moves away covers (speed − receding speed) × flight time;
@@ -339,6 +343,7 @@ export interface SidePoint {
   out?: number[]
   /** Drone groups: type, count, where they are (−1 in the bay, 0–1 on the way, 1 at the target), sentry (1) */
   dr?: [number, number, number, number][]
+  dronePos?: (Vec | null)[]
 }
 
 export interface SideOutcome {
@@ -393,17 +398,29 @@ export function recharge(value: number, max: number, tauSec: number, dt: number)
   return Math.max(value, max * r * r)
 }
 
+// Move a group towards the current target, returning the gap left after this step.
+function pursue(pos: Vec, target: Vec, travel: number): number {
+  const dx = target.x - pos.x
+  const dy = target.y - pos.y
+  const gap = Math.hypot(dx, dy)
+  if (gap <= travel + 1e-8) {
+    pos.x = target.x
+    pos.y = target.y
+    return 0
+  }
+  pos.x += dx * travel / gap
+  pos.y += dy * travel / gap
+  return gap - travel
+}
+
 interface WeaponState {
   w: Combatant['weapons'][number]
   next: number
   shots: number
   spool: number
-  arrival: number
-  firing: boolean
-  /** Drones: the order to attack has been given */
-  sent: boolean
-  /** Drones: when that order was given */
-  sentAt: number
+  /** World position from the moment the drones are dispatched. */
+  dronePos?: Vec
+  progress: number
 }
 
 interface RepState {
@@ -420,6 +437,7 @@ interface ModState extends CapModule {
   tactical?: Combatant['tactical'][number]
 }
 
+type Reload = 'reload' | 'repReload' | 'capBoosterReload'
 interface State {
   key: 'a' | 'b'
   c: Combatant
@@ -430,12 +448,13 @@ interface State {
   locked: boolean
   /** Inside targeting range last step */
   lockInRange: boolean | null
-  capBoosterFlag: boolean
   /** The assault damage control: running until, and free to start again from */
   adc: { until: number; ready: number }
   o: Orders
   pos: Vec
+  previous: Vec
   vel: Vec
+  desired: Vec
   freeDir: Vec
   orbitSign: number
   shield: number
@@ -452,8 +471,7 @@ interface State {
   outcome: SideOutcome
   dealtBucket: number
   capFlag: boolean
-  reloadFlag: boolean
-  repReloadFlag: boolean
+  seenReloads: Set<Reload>
   inRange: boolean | null
   idleSum: number
   heat?: HeatState
@@ -461,18 +479,18 @@ interface State {
   motion?: Motion
   heatPeak: number
   burntAt: Map<number, number>
-  /** Missiles on their way to the other ship: when each lands and its damage */
-  inFlight: { at: number; damage: number[] }[]
+  /** A cycle ends before a reload starts. The next activation may be much later. */
+  running: Map<number, { end: number; reload?: Reload }>
+  /** Launch stats are fixed. Application uses the target at impact. */
+  inFlight: { pos: Vec; w: WeaponStats; boost: number; remaining: number }[]
 }
 
 const empty = (): SideOutcome => ({ shieldDown: null, armorDown: null, dead: null, dealt: 0, left: { s: 1, a: 1, h: 1, c: 1 }, idle: 0, averageDps: 0 })
 
-function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec, distance: number): State {
+function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec): State {
   const rad = (o.heading * Math.PI) / 180
   // 0° is along the line, away from "you": towards the opponent for you, away from you for them.
   const freeDir = { x: Math.cos(rad), y: Math.sin(rad) }
-  // With a lock or a control range to respect, drones leave only when they can be ordered to.
-  const commanded = !!c.lock || c.droneControlRange !== undefined
   return {
     key,
     // The armor as it stands in the fight; the fitted figure stays with the fit.
@@ -481,11 +499,13 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec, distance: numb
     lockAt: null,
     locked: !c.lock,
     lockInRange: null,
-    capBoosterFlag: false,
+    seenReloads: new Set(),
     adc: { until: -1, ready: 0 },
     o,
     pos,
+    previous: { ...pos },
     vel: { x: 0, y: 0 },
+    desired: { x: 0, y: 0 },
     freeDir,
     orbitSign: Math.sin(rad) < 0 ? -1 : 1,
     shield: c.shield.hp,
@@ -497,11 +517,7 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec, distance: numb
       next: 0,
       shots: w.shots ?? 0,
       spool: 0,
-      // Mobile drones have to get there first.
-      arrival: !commanded && w.kind === 'drone' && (w.speed ?? 0) >= 1 ? distance / (w.speed as number) : 0,
-      firing: false,
-      sent: !commanded,
-      sentAt: 0
+      progress: -1
     })),
     reps: c.repairers.map((r) => ({ r, next: 0, shots: r.shots ?? 0, pending: null })),
     mods: c.modules.map((m) => ({ ...m, next: 0, on: true, left: m.shots ?? 0, tactical: c.tactical.find((t) => t.index === m.index) })),
@@ -512,13 +528,12 @@ function start(key: 'a' | 'b', c: Combatant, o: Orders, pos: Vec, distance: numb
     outcome: empty(),
     dealtBucket: 0,
     capFlag: false,
-    reloadFlag: false,
-    repReloadFlag: false,
     inRange: null,
     idleSum: 0,
     heat: c.heat && o.heat && o.heat !== 'off' ? new HeatState(c.heat, o.heat, o.heatOnly) : undefined,
     heatPeak: 0,
     burntAt: new Map(),
+    running: new Map(),
     inFlight: []
   }
 }
@@ -528,7 +543,7 @@ const burnt = (s: State, index: number | undefined): boolean => index !== undefi
 /** A weapon, repairer or module as it runs now: overheated or not. */
 const weaponNow = (s: State, w: Combatant['weapons'][number]) => (w.kind !== 'drone' && hotOf(s, w.moduleIndex) ? (s.c.heat?.hot.weapons[w.moduleIndex] ?? w) : w)
 const repNow = (s: State, r: Repairer) => (hotOf(s, r.index) ? (s.c.heat?.hot.repairers[r.index] ?? r) : r)
-const modNow = (s: State, m: CapModule) => (hotOf(s, m.index) ? (s.c.heat?.hot.modules[m.index] ?? m) : m)
+const mod = (s: State, m: CapModule) => (hotOf(s, m.index) ? (s.c.heat?.hot.modules[m.index] ?? m) : m)
 const tacticalNow = (s: State, t: Tactical & { index: number }): Tactical => (hotOf(s, t.index) ? (s.c.heat?.hot.tactical[t.index] ?? t) : t)
 
 /** The other ship's modules that are running and aimed at this one: none before it has a lock. */
@@ -566,7 +581,9 @@ function desiredVelocity(me: State, other: State, d: number, speed: number): Vec
       // Where the distance is heading a turn from now, not only where it is: without that the ship weaves. And a
       // lean inwards for the turn itself: velocity lags the heading by v·τ/r, and left alone that carries it outwards.
       // Worked from the asked range and capped: from the current distance it would feed itself and fly the ship into the target.
-      const lean = Math.min(ORBIT_MAX_LEAN, (speed * tau) / Math.max(o.range, 1))
+      // A wingman on a parallel course needs no turn once our sideways velocities agree.
+      const turnSpeed = Math.abs((other.vel.y - me.vel.y) * radial.x - (other.vel.x - me.vel.x) * radial.y)
+      const lean = Math.min(ORBIT_MAX_LEAN, (turnSpeed * tau) / Math.max(o.range, 1))
       const k = Math.max(-1, Math.min(1, (d + opening * tau - o.range) / ORBIT_STIFFNESS_M + lean))
       // The turn is chosen once in world terms: for the ship on the far side the tangent points the other way.
       const side = me.key === 'a' ? 1 : -1
@@ -627,8 +644,8 @@ export function applyDamage(s: { shield: number; armor: number; hull: number }, 
 export const dependsOnStayingAway = (tl: Pick<Timeline, 'winner'> & { b: Pick<SideOutcome, 'idle'> }): boolean => (tl.winner === 'a' || tl.winner === null) && tl.b.idle >= 0.3
 
 export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: Orders, distance: number): Timeline {
-  const A = start('a', a, orderA, { x: 0, y: 0 }, distance)
-  const B = start('b', b, orderB, { x: Math.max(distance, 1), y: 0 }, distance)
+  const A = start('a', a, orderA, { x: 0, y: 0 })
+  const B = start('b', b, orderB, { x: Math.max(distance, 1), y: 0 })
   const events: TimelineEvent[] = []
   const series: TimelinePoint[] = []
   const log = (t: number, s: State, kind: TimelineEvent['kind'], index?: number): void => void events.push({ t, side: s.key, kind, ...(index !== undefined ? { index } : {}) })
@@ -665,6 +682,8 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
     log(t, s, 'capEmpty')
   }
 
+  // Preserve fractional cycle times during sustained fire, but never borrow time spent idle.
+  const cycleEnd = (t: number, due: number, duration: number) => (t - due < DT - 1e-9 ? due : t) + duration
   const steps = Math.round(TIMELINE_MAX_SEC / DT)
   let end = TIMELINE_MAX_SEC
   let finished = false
@@ -673,17 +692,44 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
 
   for (let step = 0; step <= steps; step++) {
     const t = step * DT
+    const pairs: [State, State][] = [[A, B], [B, A]]
+    // Advance the interval just finished. At t=0 no time has elapsed.
+    if (step > 0) {
+      for (const [s] of pairs) {
+        const tau = Math.max(0.1, (s.motion ?? s.c.off).alignSec / LOG4)
+        const k = -Math.expm1(-DT / tau)
+        // Integrate v(t) = desired + (v0 - desired) exp(-t / tau) exactly for this command.
+        for (const axis of ['x', 'y'] as const) {
+          s.previous[axis] = s.pos[axis]
+          const delta = (s.desired[axis] - s.vel[axis]) * k
+          s.pos[axis] += s.desired[axis] * DT - tau * delta
+          s.vel[axis] += delta
+        }
+        s.cap = recharge(s.cap, s.c.capacity, s.c.capRechargeSec, DT)
+        s.shield = recharge(s.shield, s.c.shield.hp, s.c.shieldRechargeSec, DT)
+        if (s.heat) {
+          s.heat.step(DT, (i) => s.running.has(i) && (i !== s.c.on?.index || s.propOn))
+          s.heatPeak = Math.max(s.heatPeak, s.heat.peak())
+        }
+        for (const [index, cycle] of s.running) {
+          if (cycle.end > t + 1e-9) continue
+          s.running.delete(index)
+          cycledHot(t, s, index)
+          if (cycle.reload && !burnt(s, index) && !s.seenReloads.has(cycle.reload)) {
+            s.seenReloads.add(cycle.reload)
+            log(t, s, cycle.reload)
+          }
+        }
+      }
+    }
     const gap = { x: B.pos.x - A.pos.x, y: B.pos.y - A.pos.y }
     const d = Math.max(length(gap), 1)
-
-    const pairs: [State, State][] = [
-      [A, B],
-      [B, A]
-    ]
+    // Both pilots see the same pre-command lock state.
+    const effects = { a: incoming(A), b: incoming(B) }
 
     // ----- What each ship can do under the other's modules, and how it moves.
     for (const [me, them] of pairs) {
-      const mods = incoming(them)
+      const mods = effects[them.key]
       const blocked = me.c.on?.kind === 'mwd' && scrammed(mods, d)
       if (blocked && me.o.wantProp && !me.blocked) log(t, me, 'propBlocked')
       me.blocked = !!blocked
@@ -692,11 +738,10 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       let on = false
       if (prop && me.o.wantProp && !blocked) {
         if (t + 1e-9 >= me.propNext) {
-          if (t > 0 && me.propOn) cycledHot(t, me, prop.index)
           me.propPaid = pay(me, prop.need)
           if (!me.propPaid) noCap(t, me)
-          me.propNext = me.propPaid ? me.propNext + prop.cycle : t + DT
-          if (me.propNext < t) me.propNext = t + prop.cycle
+          me.propNext = me.propPaid ? cycleEnd(t, me.propNext, prop.cycle) : t + DT
+          if (me.propPaid) me.running.set(prop.index, { end: me.propNext })
         }
         on = me.propPaid
       }
@@ -705,22 +750,15 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       me.motion = motion
       const top = motion.maxVelocity * Math.max(0, stackedMultiplier(mods, 'web', d))
       const speed = Math.min(me.o.speed, top)
-      const want = desiredVelocity(me, them, d, speed)
-      const k = 1 - Math.exp(-DT / Math.max(0.1, motion.alignSec / LOG4))
-      me.vel.x += (want.x - me.vel.x) * k
-      me.vel.y += (want.y - me.vel.y) * k
+      me.desired = desiredVelocity(me, them, d, speed)
     }
-    A.pos.x += A.vel.x * DT
-    A.pos.y += A.vel.y * DT
-    B.pos.x += B.vel.x * DT
-    B.pos.y += B.vel.y * DT
 
-    const gapNow = { x: B.pos.x - A.pos.x, y: B.pos.y - A.pos.y }
-    const dNow = Math.max(length(gapNow), 1)
-    const line = { x: gapNow.x / dNow, y: gapNow.y / dNow }
+    const line = { x: gap.x / d, y: gap.y / d }
     const rel = { x: B.vel.x - A.vel.x, y: B.vel.y - A.vel.y }
-    const receding = rel.x * line.x + rel.y * line.y
     const transversal = Math.abs(rel.x * -line.y + rel.y * line.x)
+
+    const signature = (target: State, source: State) =>
+      target.o.sig ?? (target.motion ?? target.c.off).signature * stackedMultiplier(effects[source.key], 'paint', d)
 
     // ----- Fire. Both ships shoot in the same instant; the damage lands together afterwards.
     const hits = new Map<State, number[]>([
@@ -728,19 +766,35 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       [B, [0, 0, 0, 0]]
     ])
     for (const [me, them] of pairs) {
-      const mods = incoming(me)
-      const motion = them.motion ?? them.c.off
       const geo = {
-        distance: dNow,
+        distance: d,
         transversal,
         targetSpeed: length(them.vel),
-        targetSig: them.o.sig ?? motion.signature * stackedMultiplier(mods, 'paint', dNow),
-        receding
+        targetSig: signature(them, me),
+        receding: (me === A ? 1 : -1) * (them.vel.x * line.x + them.vel.y * line.y)
+      }
+      // Resolve previous launches before adding new ones. Losing lock does not recall a volley.
+      if (me.inFlight.length) {
+        const h = hits.get(them)!
+        me.inFlight = me.inFlight.filter((m) => {
+          const stepRange = m.w.missileVelocity! * DT
+          const travel = Math.min(m.remaining, stepRange)
+          // Interpolate only to expiry when the last step is shorter than DT.
+          const target = travel >= stepRange ? them.pos : {
+            x: them.previous.x + (them.pos.x - them.previous.x) * travel / stepRange,
+            y: them.previous.y + (them.pos.y - them.previous.y) * travel / stepRange
+          }
+          m.remaining -= travel
+          if (pursue(m.pos, target, travel) > 0) return m.remaining > 1e-8
+          const impact = application(m.w, { ...geo, distance: 0, receding: 0 }).factor
+          m.w.damage.forEach((v, i) => (h[i] += v * m.boost * impact))
+          return false
+        })
       }
       // A target has to be inside targeting range, and the lock takes its time; losing the range loses the lock.
       // The other ship's sensor dampeners shorten the range and slow the lock.
-      const lock = dampened(me.c.lock, incoming(them), dNow, me.c.dampResist ?? 1)
-      const inLockRange = !lock || dNow <= lock.range
+      const lock = dampened(me.c.lock, effects[them.key], d, me.c.dampResist ?? 1)
+      const inLockRange = !lock || d <= lock.range
       if (lock) {
         if (!inLockRange) {
           if (me.lockInRange !== false) log(t, me, 'lockLost')
@@ -756,64 +810,61 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         me.lockInRange = inLockRange
       }
       // The other ship's tracking and guidance disruptors on my weapons.
-      const disruptors = incoming(them)
-      const inControl = me.c.droneControlRange === undefined || dNow <= me.c.droneControlRange
+      const disruptors = effects[them.key]
+      const inControl = me.c.droneControlRange === undefined || d <= me.c.droneControlRange
       let anyInReach = false
       const paper = me.weapons.reduce((sum, ws) => sum + ws.w.dps, 0)
       for (const ws of me.weapons) {
         const drone = ws.w.kind === 'drone'
         // Burnt out: it fires no more.
         if (!drone && burnt(me, ws.w.moduleIndex)) {
-          ws.firing = false
           if (paper > 0) me.idleSum += ws.w.dps / paper
           continue
         }
-        const w = disrupted(weaponNow(me, ws.w), disruptors, dNow, me.c.disruptResist ?? 1)
+        const w = disrupted(weaponNow(me, ws.w), disruptors, d, me.c.disruptResist ?? 1)
         // Drones are ordered once, with a lock and inside control range; after that they keep at it by themselves.
-        if (drone && !ws.sent && me.locked && inControl) {
-          ws.sent = true
-          ws.sentAt = t
-          ws.arrival = (ws.w.speed ?? 0) >= 1 ? t + dNow / (ws.w.speed as number) : 0
+        let shot = geo
+        if (drone && !ws.dronePos && me.locked && inControl) {
+          ws.dronePos = { ...me.pos }
+          ws.progress = isSentry(w) ? 1 : 0
+        } else if (ws.dronePos && !isSentry(w)) {
+          const left = pursue(ws.dronePos, them.pos, (w.speed ?? 0) * DT)
+          ws.progress = left === 0 ? 1 : 1 - left / Math.max(left, d)
         }
-        const unreachable = drone ? !ws.sent && (!inLockRange || !inControl) : !inLockRange
-        const waiting = drone ? !ws.sent && !unreachable : inLockRange && !me.locked
-        const factor = unreachable ? 0 : application(w, geo).factor
+        if (ws.dronePos && isSentry(w)) {
+          const dx = them.pos.x - ws.dronePos.x
+          const dy = them.pos.y - ws.dronePos.y
+          const distance = Math.max(1, Math.hypot(dx, dy))
+          shot = { ...geo, distance, transversal: Math.abs(dx * them.vel.y - dy * them.vel.x) / distance }
+        }
+        const unreachable = drone ? !ws.dronePos && (!inLockRange || !inControl) : !inLockRange
+        const waiting = drone ? ws.progress < 1 : !me.locked
+        const factor = unreachable ? 0 : application(w, shot).factor
         if (factor >= WORTH_FIRING) anyInReach = true
         else if (paper > 0) me.idleSum += ws.w.dps / paper
-        if (waiting || t + 1e-9 < ws.next || t + 1e-9 < ws.arrival) continue
+        if (waiting || t + 1e-9 < ws.next) continue
         // Out of reach: nothing is fired, and a spooled weapon loses its spool.
         if (factor < WORTH_FIRING) {
           ws.spool = 0
-          ws.firing = false
           continue
         }
         if (w.need && !pay(me, w.need)) {
           noCap(t, me)
-          ws.firing = false
           continue
         }
-        // The cycle that ends now was overheated: its heat damage.
-        if (!drone && ws.firing) cycledHot(t, me, w.moduleIndex)
         const boost = 1 + ws.spool
-        // Missiles fly to the target: their damage lands after distance / velocity.
-        if (w.kind === 'missile' && w.missileVelocity) me.inFlight.push({ at: t + dNow / w.missileVelocity, damage: w.damage.map((v) => v * boost * factor) })
+        if (w.kind === 'missile' && w.missileVelocity) me.inFlight.push({ pos: { ...me.pos }, w, boost, remaining: w.optimal ?? Infinity })
         else w.damage.forEach((v, i) => ((hits.get(them) as number[])[i] += v * boost * factor))
         if (w.spoolMax) ws.spool = Math.min(w.spoolMax, ws.spool + (w.spoolPerCycle ?? 0))
-        ws.firing = true
-        // On time, the cycle keeps its pace between simulation steps; after waiting, it starts again from now.
-        ws.next = t - ws.next < DT + 1e-9 ? ws.next + w.cycle : t + w.cycle
-        if (ws.w.shots) {
-          ws.shots--
-          if (ws.shots <= 0) {
-            ws.shots = ws.w.shots
-            ws.next += ws.w.reloadSec ?? 0
-            ws.spool = 0
-            if (!me.reloadFlag) {
-              me.reloadFlag = true
-              log(t, me, 'reload')
-            }
-          }
+        const end = cycleEnd(t, ws.next, w.cycle)
+        const empty = !!ws.w.shots && --ws.shots <= 0
+        if (empty) {
+          ws.shots = ws.w.shots ?? 0
+          ws.spool = 0
         }
+        const reload = empty ? ws.w.reloadSec ?? 0 : 0
+        ws.next = end + reload
+        if (!drone) me.running.set(w.moduleIndex, { end, reload: reload ? 'reload' : undefined })
       }
       if (me.weapons.length) {
         if (me.inRange === true && !anyInReach) log(t, me, 'lostRange')
@@ -822,18 +873,9 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       }
     }
 
-    // ----- Missiles arriving now.
-    for (const [me, them] of pairs) {
-      if (!me.inFlight.length) continue
-      const h = hits.get(them) as number[]
-      me.inFlight = me.inFlight.filter((m) => {
-        if (t + 1e-9 < m.at) return true
-        m.damage.forEach((v, i) => (h[i] += v))
-        return false
-      })
-    }
-
-    // ----- Modules that aren't weapons: paying for them, and what neuts take.
+    // Both ships pay their own activation costs before either can be drained.
+    const drains = { a: { loss: 0, gain: 0 }, b: { loss: 0, gain: 0 } }
+    const transfers: { me: State; them: State; amount: number; conditional: boolean; nos: boolean }[] = []
     for (const [me, them] of pairs) {
       for (const m of me.mods) {
         if (t + 1e-9 < m.next) continue
@@ -842,10 +884,10 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           m.next = Infinity
           continue
         }
-        const now = modNow(me, m)
+        const now = mod(me, m)
         const tactical: TacticalModule | undefined = m.tactical ? tacticalNow(me, m.tactical).t : undefined
         const aimed = tactical && tactical.kind !== 'mwd' && tactical.kind !== 'ab'
-        const reach = !aimed ? 1 : !me.o.useEwar || !me.locked ? 0 : 'falloff' in tactical ? ewarEfficiency(dNow, tactical.range, tactical.falloff) : (tactical as { range: number }).range >= dNow ? 1 : 0
+        const reach = !aimed ? 1 : !me.o.useEwar || !me.locked ? 0 : 'falloff' in tactical ? ewarEfficiency(d, tactical.range, tactical.falloff) : (tactical as { range: number }).range >= d ? 1 : 0
         // Nobody runs a web or a neut at something it can't reach.
         if (aimed && reach <= 0.001) {
           m.on = false
@@ -858,7 +900,6 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           continue
         }
         const rah = me.c.rah?.index === m.index ? me.c.rah : undefined
-        if (m.on && t > 0) cycledHot(t, me, m.index)
         if (!pay(me, now.need)) {
           if (now.need > 0) noCap(t, me)
           m.on = false
@@ -875,27 +916,29 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
           me.rah = { vector: me.rah.running ? (t > 0 ? adaptRah(me.rah.vector, me.rah.damage, rah.shift) : me.rah.vector) : rah.start, running: true, damage: [0, 0, 0, 0] }
           me.c.armor.resist = rahResist(rah, me.rah.vector) as LayerStats['resist']
         }
-        m.next = Math.max(m.next + now.cycle, t)
-        if (m.shots && --m.left <= 0) {
-          m.left = m.shots
-          m.next += m.reloadSec ?? 0
-          if (!me.capBoosterFlag) {
-            me.capBoosterFlag = true
-            log(t, me, 'capBoosterReload')
-          }
-        }
-        if (tactical?.kind === 'neut') {
-          them.cap = Math.max(0, them.cap - tactical.amount * reach * them.c.neutResist)
-        } else if (tactical?.kind === 'nos') {
-          // A nosferatu only drinks from a capacitor fuller, by share, than one's own.
-          const share = (s: State): number => (s.c.capacity ? s.cap / s.c.capacity : 0)
-          if (share(them) > share(me)) {
-            const take = Math.min(tactical.amount * reach * them.c.neutResist, them.cap)
-            them.cap -= take
-            me.cap = Math.min(me.c.capacity, me.cap + take)
-          }
+        const end = cycleEnd(t, m.next, now.cycle)
+        const empty = !!m.shots && --m.left <= 0
+        if (empty) m.left = m.shots ?? 0
+        const reload = empty ? m.reloadSec ?? 0 : 0
+        me.running.set(m.index, { end, reload: reload ? 'capBoosterReload' : undefined })
+        m.next = end + reload
+        if (tactical?.kind === 'neut' || tactical?.kind === 'nos') {
+          const nos = tactical.kind === 'nos'
+          const amount = neutBite(tactical.amount * reach, them.c.neutResist, signature(them, me), tactical.sigRes)
+          transfers.push({ me, them, amount, conditional: nos && !tactical.nosOverride, nos })
         }
       }
+    }
+    // Ordinary Nosferatu compare absolute GJ. Resolve all eligibility against the same snapshot.
+    for (const { me, them, amount, conditional, nos } of transfers) {
+      if (conditional && them.cap <= me.cap) continue
+      const taken = Math.min(amount, them.cap - drains[them.key].loss)
+      drains[them.key].loss += taken
+      if (nos) drains[me.key].gain += taken
+    }
+    for (const [s] of pairs) {
+      const { gain, loss } = drains[s.key]
+      s.cap = Math.min(s.c.capacity, s.cap - loss + gain)
     }
 
     // ----- The assault damage control: on once half the ship is gone, if the capacitor allows.
@@ -919,46 +962,22 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
         }
         // An emptied layer is still repaired, as in the game: the HP goes back onto it.
         if (t + 1e-9 < rs.next || s[r.layer] >= s.c[r.layer].hp || burnt(s, r.index)) continue
-        if (rs.next > 0 && t - rs.next < DT + 1e-9) cycledHot(t, s, r.index)
         if (!pay(s, r.need)) {
           noCap(t, s)
           continue
         }
+        const end = cycleEnd(t, rs.next, r.cycle)
         if (r.layer === 'shield') s.shield = Math.min(s.c.shield.hp, s.shield + r.amount)
-        else rs.pending = { at: t + r.cycle, amount: r.amount }
-        rs.next = t + r.cycle
-        if (r.shots) {
-          rs.shots--
-          if (rs.shots <= 0) {
-            rs.shots = r.shots
-            rs.next += r.reloadSec ?? 0
-            if (!s.repReloadFlag) {
-              s.repReloadFlag = true
-              log(t, s, 'repReload')
-            }
-          }
-        }
+        else rs.pending = { at: end, amount: r.amount }
+        const empty = !!r.shots && --rs.shots <= 0
+        if (empty) rs.shots = r.shots ?? 0
+        const reload = empty ? r.reloadSec ?? 0 : 0
+        s.running.set(r.index, { end, reload: reload ? 'repReload' : undefined })
+        rs.next = end + reload
       }
     }
 
-    // ----- Heat: racks with running overheated modules warm up, the others cool.
-    for (const s of [A, B]) {
-      if (!s.heat) continue
-      const running = (i: number): boolean =>
-        s.weapons.some((ws) => ws.w.moduleIndex === i && ws.firing) ||
-        s.mods.some((m) => m.index === i && m.on) ||
-        s.reps.some((rs) => rs.r.index === i && rs.next > t) ||
-        (s.c.on?.index === i && s.propOn)
-      s.heat.step(DT, running)
-      s.heatPeak = Math.max(s.heatPeak, s.heat.peak())
-    }
-
-    // ----- Natural recharge, then the damage of this instant.
-    for (const s of [A, B]) {
-      s.cap = recharge(s.cap, s.c.capacity, s.c.capRechargeSec, DT)
-      // An emptied shield comes back by itself, as the capacitor does.
-      if (s.hull > 0) s.shield = recharge(s.shield, s.c.shield.hp, s.c.shieldRechargeSec, DT)
-    }
+    // ----- Damage of this instant.
     for (const [me, them] of pairs) {
       const before = { s: them.shield, a: them.armor }
       const dealt = applyDamage(them, layersNow(them, t), hits.get(them) as number[], (taken) => {
@@ -986,7 +1005,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
     // Only once someone has had a gun and lost its reach: two unarmed ships aren't "over", they're just flying.
     const anyArmed = A.weapons.length > 0 || B.weapons.length > 0
     const reachable = A.inRange === true || B.inRange === true
-    if (!anyArmed || reachable) quietSince = null
+    if (!anyArmed || reachable || A.inFlight.length || B.inFlight.length) quietSince = null
     else quietSince ??= t
     if (quietSince !== null && t - quietSince >= OUT_OF_REACH_SEC) finished = true
     if (t + 1e-9 >= nextSample || finished) {
@@ -994,7 +1013,7 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
       const fb = frac(B)
       series.push({
         t,
-        distance: dNow,
+        distance: d,
         transversal,
         pos: { ax: A.pos.x, ay: A.pos.y, bx: B.pos.x, by: B.pos.y },
         a: { ...fa, v: length(A.vel), dealt: A.dealtBucket, ...(A.heat ? { heat: A.heat.peak() } : {}), ...atWork(A, t) },
@@ -1032,25 +1051,24 @@ export function runTimeline(a: Combatant, b: Combatant, orderA: Orders, orderB: 
 
 /** The fight at any moment between its points. Damage isn't blended: it is what the coming point says was dealt. */
 /** What a side has at work at a moment, for the replay: modules, overheating, burnouts, drones. */
-function atWork(s: State, t: number): Pick<SidePoint, 'on' | 'hot' | 'out' | 'dr'> {
+function atWork(s: State, t: number): Pick<SidePoint, 'on' | 'hot' | 'out' | 'dr' | 'dronePos'> {
   // A destroyed ship runs nothing, and its drones are gone with it.
   if (s.hull <= 0) return { on: [] }
-  const on = new Set<number>()
-  for (const ws of s.weapons) if (ws.w.kind !== 'drone' && ws.firing) on.add(ws.w.moduleIndex)
-  if (s.propOn && s.c.on) on.add(s.c.on.index)
-  for (const m of s.mods) if (m.on && !burnt(s, m.index) && m.next > t - 1e-9) on.add(m.index)
-  for (const rs of s.reps) if (rs.next > t + 1e-9 || rs.pending) on.add(rs.r.index)
+  const on = new Set([...s.running.keys()].filter((i) => !burnt(s, i)))
+  if (s.c.on && !s.propOn) on.delete(s.c.on.index)
   if (s.c.adc && s.adc.until > t) on.add(s.c.adc.index)
   const hot = s.heat ? [...on].filter((i) => hotOf(s, i)) : []
   const out = [...s.burntAt.keys()]
-  const dr = s.weapons
-    .filter((ws) => ws.w.kind === 'drone')
-    .map((ws): [number, number, number, number] => {
-      const sentry = isSentry(ws.w) ? 1 : 0
-      const where = !ws.sent ? -1 : sentry || t >= ws.arrival ? 1 : Math.max(0, Math.min(1, (t - ws.sentAt) / Math.max(0.001, ws.arrival - ws.sentAt)))
-      return [ws.w.typeId, ws.w.count ?? 1, Math.round(where * 100) / 100, sentry]
-    })
-  return { on: [...on].sort((a, b) => a - b), ...(hot.length ? { hot } : {}), ...(out.length ? { out } : {}), ...(dr.length ? { dr } : {}) }
+  const groups = s.weapons.filter((ws) => ws.w.kind === 'drone')
+  const dr = groups.map((ws): [number, number, number, number] => [
+    ws.w.typeId, ws.w.count ?? 1, Math.round(ws.progress * 100) / 100, isSentry(ws.w) ? 1 : 0
+  ])
+  return {
+    on: [...on].sort((a, b) => a - b),
+    ...(hot.length ? { hot } : {}),
+    ...(out.length ? { out } : {}),
+    ...(dr.length ? { dr, dronePos: groups.map((ws) => ws.dronePos ? { ...ws.dronePos } : null) } : {})
+  }
 }
 
 /** How long the live damage reading looks back: two cycles of most long-cycle weapons (cruise launchers, large guns). */
@@ -1091,6 +1109,10 @@ export function frameAt(series: TimelinePoint[], t: number): TimelinePoint {
     ...(x.on ? { on: x.on } : {}),
     ...(x.hot ? { hot: x.hot } : {}),
     ...(y.out ? { out: x.out ?? [] } : x.out ? { out: x.out } : {}),
+    ...(x.dronePos ? { dronePos: x.dronePos.map((p, i) => {
+      const q = y.dronePos?.[i]
+      return p && q ? { x: mix(p.x, q.x), y: mix(p.y, q.y) } : p
+    }) } : {}),
     ...(x.dr ? { dr: x.dr.map((d, i) => { const e = y.dr?.[i]; return e && d[2] >= 0 && e[2] >= 0 ? [d[0], d[1], mix(d[2], e[2]), d[3]] : d }) } : {})
   })
   return {

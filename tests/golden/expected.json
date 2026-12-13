@@ -3634,7 +3634,7 @@
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.891
+     "c": 0.89
     },
     "burnt": 0
    },
@@ -3647,7 +3647,7 @@
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.891
+     "c": 0.89
     },
     "burnt": 0
    },
@@ -3673,8 +3673,8 @@
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.309,
-     "c": 0.913
+     "h": 0.287,
+     "c": 0.912
     },
     "burnt": 0
    },
@@ -3682,12 +3682,12 @@
     "shieldDown": 8.4,
     "armorDown": 11.8,
     "dead": 17.2,
-    "dealt": 1529,
+    "dealt": 1539,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.913
+     "c": 0.912
     },
     "burnt": 0
    },
@@ -3703,17 +3703,17 @@
   },
   "Merlin vs Kestrel, Kestrel kites at 15 km": {
    "winner": "b",
-   "end": 89.6,
+   "end": 89,
    "a": {
-    "shieldDown": 67.4,
-    "armorDown": 74.8,
-    "dead": 89.6,
-    "dealt": 243,
+    "shieldDown": 66.8,
+    "armorDown": 74.2,
+    "dead": 89,
+    "dealt": 244,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.878
+     "c": 0.875
     },
     "burnt": 0
    },
@@ -3721,21 +3721,21 @@
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 3344,
+    "dealt": 3345,
     "left": {
-     "s": 0.948,
+     "s": 0.947,
      "a": 1,
      "h": 1,
-     "c": 0.963
+     "c": 0.961
     },
     "burnt": 0
    },
    "events": [
     "2.6 a locked",
     "2.6 b locked",
-    "67.4 a shieldDown",
-    "74.8 a armorDown",
-    "89.6 a dead"
+    "66.8 a shieldDown",
+    "74.2 a armorDown",
+    "89.0 a dead"
    ]
   },
   "Tristan vs Punisher brawl": {
@@ -3748,9 +3748,9 @@
     "dealt": 3097,
     "left": {
      "s": 0,
-     "a": 0.941,
+     "a": 0.934,
      "h": 1,
-     "c": 0.399
+     "c": 0.396
     },
     "burnt": 0
    },
@@ -3758,12 +3758,12 @@
     "shieldDown": 5.2,
     "armorDown": 35.8,
     "dead": 39.8,
-    "dealt": 718,
+    "dealt": 745,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.787
+     "c": 0.785
     },
     "burnt": 0
    },
@@ -3783,20 +3783,20 @@
     "shieldDown": 7.4,
     "armorDown": null,
     "dead": null,
-    "dealt": 11752,
+    "dealt": 11751,
     "left": {
      "s": 0,
-     "a": 0.456,
+     "a": 0.431,
      "h": 1,
-     "c": 0.043
+     "c": 0.042
     },
     "burnt": 0
    },
    "b": {
     "shieldDown": 6.6,
-    "armorDown": 36.8,
+    "armorDown": 35.6,
     "dead": 43.4,
-    "dealt": 7661,
+    "dealt": 7712,
     "left": {
      "s": 0,
      "a": 0,
@@ -3810,64 +3810,64 @@
     "3.8 b locked",
     "6.6 b shieldDown",
     "7.4 a shieldDown",
-    "36.8 b armorDown",
+    "35.6 b armorDown",
     "37.6 a heatOff",
     "38.8 b heatOff",
-    "40.6 a capEmpty",
+    "40.2 a capEmpty",
     "43.4 b dead"
    ]
   },
   "Caracal kites Vexor at 25 km": {
    "winner": "b",
-   "end": 128,
+   "end": 130,
    "a": {
-    "shieldDown": 104,
-    "armorDown": 116,
-    "dead": 128,
-    "dealt": 10945,
+    "shieldDown": 106,
+    "armorDown": 118,
+    "dead": 130,
+    "dealt": 11259,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.165
+     "c": 0.056
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 16.4,
-    "armorDown": 47.8,
+    "shieldDown": 16,
+    "armorDown": 47.2,
     "dead": null,
     "dealt": 18684,
     "left": {
      "s": 0,
      "a": 0,
-     "h": 0.499,
-     "c": 0.21
+     "h": 0.373,
+     "c": 0.224
     },
     "burnt": 0
    },
    "events": [
     "2.0 b locked",
     "3.8 a locked",
-    "16.4 b shieldDown",
-    "47.8 b armorDown",
-    "53.6 a reload",
-    "104.0 a shieldDown",
-    "116.0 a armorDown",
-    "128.0 a dead"
+    "16.0 b shieldDown",
+    "47.2 b armorDown",
+    "56.4 a reload",
+    "106.0 a shieldDown",
+    "118.0 a armorDown",
+    "130.0 a dead"
    ]
   },
   "Drake vs Hurricane, neuts on": {
    "winner": "a",
-   "end": 129,
+   "end": 128.8,
    "a": {
     "shieldDown": 119.4,
     "armorDown": null,
     "dead": null,
-    "dealt": 25394,
+    "dealt": 25397,
     "left": {
      "s": 0,
-     "a": 0.125,
+     "a": 0.164,
      "h": 1,
      "c": 0.005
     },
@@ -3876,13 +3876,13 @@
    "b": {
     "shieldDown": 84.6,
     "armorDown": 104.2,
-    "dead": 129,
-    "dealt": 27471,
+    "dead": 128.8,
+    "dealt": 27311,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.155
+     "c": 0.152
     },
     "burnt": 0
    },
@@ -3891,38 +3891,38 @@
     "2.6 a locked",
     "84.6 b shieldDown",
     "87.6 a capEmpty",
-    "94.4 a propBlocked",
+    "95.2 a propBlocked",
     "104.2 b armorDown",
     "119.4 a shieldDown",
-    "129.0 b dead"
+    "128.8 b dead"
    ]
   },
   "Brutix (RAH, cap booster) vs Omen": {
    "winner": "a",
-   "end": 48,
+   "end": 50.6,
    "a": {
     "shieldDown": 18,
     "armorDown": null,
     "dead": null,
-    "dealt": 11192,
+    "dealt": 11193,
     "left": {
      "s": 0,
-     "a": 0.95,
+     "a": 0.9,
      "h": 1,
-     "c": 0.691
+     "c": 0.944
     },
     "burnt": 0
    },
    "b": {
-    "shieldDown": 10.4,
+    "shieldDown": 10.6,
     "armorDown": 42.8,
-    "dead": 48,
-    "dealt": 6960,
+    "dead": 50.6,
+    "dealt": 7241,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.746
+     "c": 0.734
     },
     "burnt": 0
    },
@@ -3931,11 +3931,11 @@
     "2.0 a propBlocked",
     "3.2 a locked",
     "3.4 b propBlocked",
-    "10.4 b shieldDown",
+    "10.6 b shieldDown",
     "18.0 a shieldDown",
-    "26.2 a capBoosterReload",
+    "38.2 a capBoosterReload",
     "42.8 b armorDown",
-    "48.0 b dead"
+    "50.6 b dead"
    ]
   },
   "Gila vs Ishtar, drones": {
@@ -3947,10 +3947,10 @@
     "dead": null,
     "dealt": 13613,
     "left": {
-     "s": 0.152,
+     "s": 0.13,
      "a": 1,
      "h": 1,
-     "c": 0.001
+     "c": 0.007
     },
     "burnt": 0
    },
@@ -3958,20 +3958,20 @@
     "shieldDown": 173.4,
     "armorDown": 197.4,
     "dead": 209.4,
-    "dealt": 8322,
+    "dealt": 8453,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.53
+     "c": 0.528
     },
     "burnt": 0
    },
    "events": [
     "2.4 a locked",
     "3.4 b locked",
-    "84.2 a reload",
-    "124.4 a capEmpty",
+    "88.4 a reload",
+    "120.6 a capEmpty",
     "173.4 b shieldDown",
     "197.4 b armorDown",
     "209.4 b dead"
@@ -3989,7 +3989,7 @@
      "s": 0.001,
      "a": 0,
      "h": 0.259,
-     "c": 0.911
+     "c": 0.91
     },
     "burnt": 0
    },
@@ -4002,7 +4002,7 @@
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.328
+     "c": 0.327
     },
     "burnt": 0
    },
@@ -4010,7 +4010,7 @@
     "3.6 a locked",
     "3.8 b locked",
     "3.8 a shieldDown",
-    "109.8 a capBoosterReload",
+    "121.8 a capBoosterReload",
     "132.8 b shieldDown",
     "174.4 b armorDown",
     "197.2 a armorDown",
@@ -4019,14 +4019,14 @@
   },
   "Tengu vs Cerberus": {
    "winner": "a",
-   "end": 228.2,
+   "end": 228.6,
    "a": {
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 19958,
+    "dealt": 19961,
     "left": {
-     "s": 0.171,
+     "s": 0.153,
      "a": 1,
      "h": 1,
      "c": 0
@@ -4034,27 +4034,27 @@
     "burnt": 0
    },
    "b": {
-    "shieldDown": 208.2,
-    "armorDown": 217,
-    "dead": 228.2,
-    "dealt": 25426,
+    "shieldDown": 208.6,
+    "armorDown": 219.8,
+    "dead": 228.6,
+    "dealt": 25816,
     "left": {
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.456
+     "c": 0.459
     },
     "burnt": 0
    },
    "events": [
     "1.8 b locked",
     "3.0 a locked",
-    "148.6 a reload",
-    "176.6 b reload",
-    "208.2 b shieldDown",
-    "217.0 b armorDown",
+    "151.0 a reload",
+    "179.2 b reload",
+    "208.6 b shieldDown",
+    "219.8 b armorDown",
     "220.0 a capEmpty",
-    "228.2 b dead"
+    "228.6 b dead"
    ]
   },
   "Blaster Thorax vs Rupture with a tracking disruptor (range script) at 6 km": {
@@ -4091,7 +4091,7 @@
     "3.8 b locked",
     "7.4 a shieldDown",
     "29.4 b shieldDown",
-    "54.8 a capEmpty",
+    "54.6 a capEmpty",
     "74.2 a armorDown",
     "88.2 a dead"
    ]
@@ -4103,7 +4103,7 @@
     "shieldDown": 7.4,
     "armorDown": 67.2,
     "dead": 77.8,
-    "dealt": 7460,
+    "dealt": 7491,
     "left": {
      "s": 0,
      "a": 0,
@@ -4119,7 +4119,7 @@
     "dealt": 10064,
     "left": {
      "s": 0,
-     "a": 0.306,
+     "a": 0.302,
      "h": 1,
      "c": 0.911
     },
@@ -4147,7 +4147,7 @@
      "s": 1,
      "a": 1,
      "h": 1,
-     "c": 0.406
+     "c": 0.404
     },
     "burnt": 0
    },
@@ -4160,7 +4160,7 @@
      "s": 1,
      "a": 1,
      "h": 1,
-     "c": 0.853
+     "c": 0.852
     },
     "burnt": 0
    },
@@ -4181,7 +4181,7 @@
      "s": 1,
      "a": 1,
      "h": 1,
-     "c": 0.406
+     "c": 0.404
     },
     "burnt": 0
    },
@@ -4194,7 +4194,7 @@
      "s": 1,
      "a": 1,
      "h": 1,
-     "c": 0.917
+     "c": 0.916
     },
     "burnt": 0
    },
@@ -4210,12 +4210,12 @@
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 17152,
+    "dealt": 17151,
     "left": {
      "s": 0.571,
      "a": 1,
      "h": 1,
-     "c": 0.777
+     "c": 0.776
     },
     "burnt": 0
    },
@@ -4228,7 +4228,7 @@
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.827
+     "c": 0.826
     },
     "burnt": 0
    },
@@ -4265,14 +4265,14 @@
      "s": 0.631,
      "a": 1,
      "h": 1,
-     "c": 0.231
+     "c": 0.23
     },
     "burnt": 0
    },
    "events": [
     "3.6 b locked",
     "5.2 a locked",
-    "225.0 a reload"
+    "233.4 a reload"
    ]
   },
   "Loki vs Tengu, safe heat": {
@@ -4287,7 +4287,7 @@
      "s": 0,
      "a": 0,
      "h": 0,
-     "c": 0.8
+     "c": 0.799
     },
     "burnt": 0
    },
@@ -4295,12 +4295,12 @@
     "shieldDown": null,
     "armorDown": null,
     "dead": null,
-    "dealt": 18252,
+    "dealt": 18249,
     "left": {
-     "s": 0.174,
+     "s": 0.173,
      "a": 1,
      "h": 1,
-     "c": 0.303
+     "c": 0.301
     },
     "burnt": 0
    },
@@ -4309,7 +4309,7 @@
     "4.4 b locked",
     "52.6 a heatOff",
     "80.0 a heatOff",
-    "109.6 a reload",
+    "111.6 a reload",
     "117.8 a shieldDown",
     "140.2 a armorDown",
     "149.2 a dead"

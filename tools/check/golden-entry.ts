@@ -196,6 +196,24 @@ const now = {
   )
 }
 
+// Check the actual hull modifiers and module attributes, independently of the timeline fixtures.
+const warfare = parseEft(`[Cruor, Bonused NOS]
+Small Energy Nosferatu II
+[Rifter, Ordinary NOS]
+Small Energy Nosferatu II
+[Revelation, Capital warfare]
+Capital Energy Neutralizer I
+Capital Energy Nosferatu I`, db)
+assert.deepEqual(warfare.unknown, [])
+const [cruor, rifter, capital] = warfare.fits.map(f => {
+  const fit = calculate(db, f, { mode: 'all5' })
+  assert.deepEqual(fit.problems, [])
+  return fit.modules.map(m => m.tactical).filter(t => t?.kind === 'neut' || t?.kind === 'nos')
+})
+assert.equal(cruor[0]?.nosOverride, true)
+assert.equal(rifter[0]?.nosOverride, false)
+assert.deepEqual(capital.map(t => [t.kind, t.sigRes]), [['neut', 8000], ['nos', 8000]])
+
 const gardes = calculate(db, byFit.get('Golden sentries')!, { mode: 'all5' }).offense.weapons
 assert.equal(gardes.find(w => w.kind === 'drone' && (w.speed ?? 0) < 1)?.optimalSigRadius, 400)
 

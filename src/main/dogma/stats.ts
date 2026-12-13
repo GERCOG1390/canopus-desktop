@@ -611,7 +611,7 @@ export function calculate(db: SdeDb, spec: FitSpec, skills: SkillSource, extraSh
 const defaultEffectName = (dogma: Dogma, m: Item): string | undefined => dogma.defaultEffect(m)?.name
 
 /** speedFactor, signatureRadiusBonus, maxRange, warpScrambleStrength, falloffEffectiveness */
-const TA = { speedFactor: 20, sigBonus: 554, range: 54, scramStrength: 105, falloffEff: 2044, neutAmount: 97, nosAmount: 90 }
+const TA = { speedFactor: 20, sigBonus: 554, range: 54, scramStrength: 105, falloffEff: 2044, neutAmount: 97, nosAmount: 90, neutSigRes: 2451, nosOverride: 1945 }
 
 function tacticalOf(dogma: Dogma, m: Item): TacticalModule | undefined {
   const a = (id: number) => dogma.attr(m, id)
@@ -625,9 +625,9 @@ function tacticalOf(dogma: Dogma, m: Item): TacticalModule | undefined {
     case 'warpDisrupt':
       return { kind: 'point', strength: a(TA.scramStrength), range: a(TA.range) }
     case 'energyNeutralizerFalloff':
-      return { kind: 'neut', amount: a(TA.neutAmount), range: a(TA.range), falloff: a(TA.falloffEff), cycle: cycleAndCap(dogma, m).cycle }
+      return { kind: 'neut', sigRes: a(TA.neutSigRes) || undefined, amount: a(TA.neutAmount), range: a(TA.range), falloff: a(TA.falloffEff), cycle: cycleAndCap(dogma, m).cycle }
     case 'energyNosferatuFalloff':
-      return { kind: 'nos', amount: a(TA.nosAmount), range: a(TA.range), falloff: a(TA.falloffEff), cycle: cycleAndCap(dogma, m).cycle }
+      return { kind: 'nos', nosOverride: a(TA.nosOverride) > 0, sigRes: a(TA.neutSigRes) || undefined, amount: a(TA.nosAmount), range: a(TA.range), falloff: a(TA.falloffEff), cycle: cycleAndCap(dogma, m).cycle }
     case 'remoteSensorDampFalloff':
       return { kind: 'damp', range: a(TA.range), falloff: a(TA.falloffEff), bonuses: { lockRange: a(309), scanResolution: a(566) } }
     case 'shipModuleTrackingDisruptor':

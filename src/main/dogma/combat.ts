@@ -5,6 +5,7 @@ import type { AppliedWeapon, CombatDirection, CombatEffect, CombatPilot, CombatR
 import { fightProblems, rate, searchAdvice, type Candidate, type CombatAdvice, type Rated } from '../../shared/combatAdvice'
 import { application, dampened, dependsOnStayingAway, disrupted, ewarEfficiency, isSentry, runTimeline, stackingPenalty, type Combatant, type Geometry, type Orders, type Tactical, type Timeline } from '../../shared/combatTimeline'
 import type { FitStats, TacticalModule } from '../../shared/fit'
+import { neutBite } from '../../shared/projectedRules.ts'
 import { burnoutTimes, type HeatModule, type HeatPolicy } from '../../shared/heat.ts'
 import { chargesFor } from '../sde'
 import { summarize } from '../../shared/combatCompare.ts'
@@ -139,17 +140,18 @@ function tackle(mods: Tactical[], kind: 'scram' | 'point', d: number): CombatEff
 }
 
 /** Neuts or nosferatus in reach at a distance, one line per module type; value is GJ per cycle after falloff. */
-function drains(mods: Tactical[], kind: 'neut' | 'nos', d: number): CombatEffect[] {
+function drains(mods: Tactical[], kind: 'neut' | 'nos', d: number, resistance: number, signature: number): CombatEffect[] {
   const byType = new Map<number, CombatEffect>()
   for (const m of mods) {
     if (m.t.kind !== kind) continue
     const efficiency = ewarEfficiency(d, m.t.range, m.t.falloff)
     if (efficiency <= 0.001) continue
+    const amount = neutBite(m.t.amount * efficiency, resistance, signature, m.t.sigRes)
     const e = byType.get(m.typeId)
     if (e) {
       e.count++
-      e.value += m.t.amount * efficiency
-    } else byType.set(m.typeId, { kind, typeId: m.typeId, count: 1, value: m.t.amount * efficiency, efficiency, range: m.t.range, falloff: m.t.falloff })
+      e.value += amount
+    } else byType.set(m.typeId, { kind, typeId: m.typeId, count: 1, value: amount, efficiency, range: m.t.range, falloff: m.t.falloff })
   }
   return [...byType.values()]
 }
@@ -306,6 +308,7 @@ function sideState(me: Side, them: Side, d: number, wantProp: boolean | undefine
   }
   const web = stacked(ewar, 'web', d)
   const paint = stacked(ewar, 'paint', d)
+  const signature = sigOverride ?? stats.navigation.signatureRadius * paint.mult
   const maxVelocity = stats.navigation.maxVelocity
   const webbedVelocity = maxVelocity * Math.max(0, web.mult)
   return {
@@ -315,8 +318,8 @@ function sideState(me: Side, them: Side, d: number, wantProp: boolean | undefine
     maxVelocity,
     webbedVelocity,
     speed: Math.min(speed, webbedVelocity),
-    signature: sigOverride ?? stats.navigation.signatureRadius * paint.mult,
-    effects: [...web.effects, ...paint.effects, ...scrams, ...tackle(ewar, 'point', d), ...drains(ewar, 'neut', d), ...drains(ewar, 'nos', d), ...disruptions(ewar, d, resist, dampResist)]
+    signature,
+    effects: [...web.effects, ...paint.effects, ...scrams, ...tackle(ewar, 'point', d), ...drains(ewar, 'neut', d, own.defense.neutResist, signature), ...drains(ewar, 'nos', d, own.defense.neutResist, signature), ...disruptions(ewar, d, resist, dampResist)]
   }
 }
 
@@ -443,10 +446,12 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
     const sb = sideState(B, A, d, sc.propB, sc.ewarA !== false, sc.speedB, sc.sigB)
     // Sideways components along the same axis: opposite directions add up.
     const transversal = Math.abs(sb.speed * Math.sin(sc.headingB * rad) - sa.speed * Math.sin(sc.headingA * rad))
-    // Rate the distance grows (same for both shooters): the opponent moving away, you moving closer.
-    const receding = sb.speed * Math.cos(sc.headingB * rad) - sa.speed * Math.cos(sc.headingA * rad)
-    const geo = (target: SideState): Geometry => ({ distance: d, transversal, targetSpeed: target.speed, targetSig: target.signature, receding })
-    return { sa, sb, transversal, ab: geo(sb), ba: geo(sa) }
+    const geo = (target: SideState, heading: number, sign: number): Geometry => ({
+      distance: d, transversal, targetSpeed: target.speed, targetSig: target.signature,
+      targetTransversal: Math.abs(target.speed * Math.sin(heading * rad)),
+      receding: sign * target.speed * Math.cos(heading * rad)
+    })
+    return { sa, sb, transversal, ab: geo(sb, sc.headingB, 1), ba: geo(sa, sc.headingA, -1) }
   }
 
   const now = at(sc.distance)

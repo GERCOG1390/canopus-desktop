@@ -435,8 +435,14 @@ for (const [va, aa, vb, ab, range] of [
   test(`orbit holds: ${va} and ${vb} m/s at ${range / 1000} km`, () => {
     const r = orbitFight(va, aa, vb, ab, range)
     assert.ok(worstAfter(r, range, 0) <= 1000, `off by ${Math.round(worstAfter(r, range, 0))}`)
-    // Turning, not parked: it is an orbit.
-    assert.ok(r.series.at(-1).transversal > 0)
+    const last = r.series.at(-1)
+    if (va === vb && aa === ab) {
+      // Equal world headings at equal speed: both are moving, but neither sweeps across the other.
+      close(last.transversal, 0)
+      close(last.a.v, va)
+      close(last.b.v, vb)
+      close(last.distance, range)
+    } else assert.ok(last.transversal > 0)
   })
 }
 
@@ -818,7 +824,6 @@ test('missiles fly: their damage lands after the flight, a gun’s at once', () 
   const byMissile = run(ship({ weapons: [missile] }), target(), {}, {}, 10000)
   assert.ok(byGun.b.dead !== null && byGun.b.dead < 0.5)
   close(byMissile.b.dead, 10, 0.21)
-  // A missile already in flight still lands if its launcher's ship dies meanwhile: the kill stands.
   assert.equal(byMissile.winner, 'a')
 })
 
@@ -849,7 +854,7 @@ test('modules that draw on the capacitor show as working only while paid for', (
   assert.ok(!r.series.at(-1).a.on.includes(5))
 })
 
-test('drones: in the bay until sent, then on their way, then at the target; sentries stay by their ship', () => {
+test('drones: in the bay until sent, then on their way, then at the target; sentries deploy immediately', () => {
   const drone = gun({ kind: 'drone', typeId: 2488, count: 5, speed: 1000, optimal: 0, falloff: 0 })
   const r = run(ship({ weapons: [drone] }), ship({ hull: layer(1e6) }), {}, {}, 5000)
   const at = (t) => r.series.find((p) => p.t >= t).a.dr[0]
@@ -879,4 +884,124 @@ test('recentDps: the damage landing lately, not since the start', () => {
   close(recentDps(series, 20, 'a'), 150) // 10 s of nothing and 10 s of 300 in the last 20
   close(recentDps(series, 5, 'b'), 50) // early: as long as the fight so far
   close(recentDps(series, 40, 'a', 5), 300)
+})
+
+// Timing invariants for the deterministic 0.2 s integrator.
+test('the first sample has no travel, heat or free recharge, and alignment follows the exact curve', () => {
+  const a = { ...craft(100, 10), capRechargeSec: 10, weapons: [gun({ need: 50 })], heat: heatSpec() }
+  a.heat.hot.weapons[0].need = 50
+  const r = run(a, craft(0, 1), { behavior: 'flee', speed: 100, heat: 'burn' })
+  const first = r.series[0]
+  close(first.distance, 1000)
+  close(first.a.v, 0)
+  close(first.a.c, 0.5)
+  close(first.a.heat, 0)
+  close(r.series[10].a.v, 75)
+  close(r.series[10].distance, 1000 + 100 * (10 - 0.75 * 10 / Math.log(4)))
+})
+
+test('mirror orbits conserve the midpoint', () => {
+  const r = orbitFight(400, 5, 400, 5, 5000, 7500, [90, 270])
+  assert.ok(r.series.at(-1).transversal > 500)
+  for (const { pos, a, b } of r.series) {
+    close(pos.ax + pos.bx, 7500)
+    close(pos.ay + pos.by, 0)
+    close(a.v, b.v)
+  }
+})
+
+test('burnout ends the paid cycle before a new shot can be charged or fired', () => {
+  const heat = heatSpec(0.01)
+  heat.hot.weapons[0].need = 10
+  const r = run(ship({ weapons: [gun()], heat }), craft(0, 1), { heat: 'burn' })
+  close(r.a.heat.modules[0].burnt, 1)
+  close(r.a.dealt, 11.5 * FULL)
+  close(r.a.left.c, 0.9)
+})
+
+test('reload follows the last cycle, the rack cools, and the replay marks the slot idle', () => {
+  const r = run(ship({ weapons: [gun({ shots: 2, reloadSec: 5 })], heat: heatSpec() }), ship({ hull: layer(40) }), { heat: 'burn' })
+  close(r.events.find(e => e.kind === 'reload').t, 2)
+  assert.deepEqual(r.series[3].a.on, [])
+  assert.ok(r.series[5].a.heat < r.series[2].a.heat)
+  assert.deepEqual(r.series[7].a.on, [0])
+})
+
+const chase = (w, heading = 0, hp = 5) => run(ship({ weapons: [gun({ cycle: 1000, ...w })] }),
+  { ...craft(500, 0.1), hull: layer(hp) }, {}, { behavior: 'free', heading, speed: 500 }, 5000)
+const traveling = { kind: 'missile', optimal: 20000, missileVelocity: 1000 }
+
+test('a missile chases or meets a moving target and can run out of flight time', () => {
+  close(chase(traveling).b.dead, 10)
+  close(chase(traveling, 180).b.dead, 3.4)
+  close(chase({ ...traveling, optimal: 6000 }).a.dealt, 0)
+})
+
+test('missile application uses impact speed after acceleration', () => {
+  const r = chase({ ...traveling, explosionRadius: 100, explosionVelocity: 125, drf: 1 }, 0, 100)
+  close(r.a.dealt, 2.5)
+})
+
+test('drone groups chase in world space, sentries stay at deployment', () => {
+  const r = chase({ kind: 'drone', speed: 1000 })
+  close(r.b.dead, 10)
+  close(frameAt(r.series, 2.5).a.dronePos[0].x, 2500)
+  const sentry = gun({ kind: 'drone', speed: 0, optimal: 1100, tracking: 0.01 })
+  const s = run({ ...craft(1000, 0.1), weapons: [sentry] }, ship(), { behavior: 'free', heading: 90, speed: 1000 })
+  close(s.b.dead, 9)
+  close(s.series[5].a.dronePos[0].y, 0)
+})
+
+const drainShip = (effect, need = 0, capacity = 100) => ship({
+  capacity, tactical: [{ index: 0, typeId: 1, t: { kind: 'neut', amount: 80, range: 1e4, falloff: 0, cycle: 10, ...effect } }],
+  modules: [{ index: 0, need, cycle: 10 }]
+})
+
+test('both neutralizers debit their activation before either one drains', () => {
+  const p = run(drainShip({}, 50), drainShip({}, 50)).series[0]
+  close(p.a.c, 0)
+  close(p.b.c, 0)
+})
+
+test('capital neutralizers scale with signature and resistance', () => {
+  const p = run(drainShip({ sigRes: 8000 }), ship({ neutResist: 0.5 })).series[0]
+  close(p.b.c, 0.995)
+})
+
+test('ordinary nosferatu compares GJ, with an override for bonused hulls', () => {
+  const small = drainShip({ kind: 'nos', amount: 10 }, 20)
+  const big = ship({ capacity: 1000, modules: [{ index: 1, need: 800, cycle: 10 }] })
+  const p = run(small, big).series[0]
+  close(p.a.c, 0.9)
+  close(p.b.c, 0.19)
+  close(run(drainShip({ kind: 'nos' }, 20, 1000), ship()).series[0].b.c, 1)
+  close(run(drainShip({ kind: 'nos', nosOverride: true }, 20, 1000), ship()).series[0].b.c, 0.2)
+})
+
+test('a partial last flight step does not give the target a full extra tick to escape', () => {
+  // The target lags uniform travel by 50 m, so they meet at 9.90 s between 9.8 and 10.0.
+  close(chase({ ...traveling, optimal: 9920 }).b.dead, 10)
+  close(chase({ ...traveling, optimal: 9880 }).a.dealt, 0)
+})
+
+test('the final repair and capacitor injection finish cycling before reload', () => {
+  const b = ship({
+    shield: layer(100), modules: [{ index: 2, cycle: 1, need: -50, shots: 1, reloadSec: 60 }],
+    repairers: [{ index: 1, layer: 'shield', amount: 10, cycle: 1, need: 50, shots: 1, reloadSec: 60 }]
+  })
+  const tl = run(ship({ weapons: [gun()] }), b)
+  // First damage at 0, boost at 0.2, space for injection at 0.4. Both cycles take 1 s.
+  close(tl.events.find(e => e.kind === 'repReload').t, 1.2)
+  close(tl.events.find(e => e.kind === 'capBoosterReload').t, 1.4)
+  assert.deepEqual(tl.series[0].b.on, [])
+  assert.deepEqual(tl.series[3].b.on, [])
+})
+
+test('simultaneous Nosferatu modules cannot transfer the same GJ twice', () => {
+  const a = drainShip({ kind: 'nos', nosOverride: true }, 50)
+  a.tactical.push({ ...a.tactical[0], index: 1 })
+  a.modules.push({ ...a.modules[0], index: 1 })
+  const p = run(a, ship({ capacity: 30 })).series[0]
+  close(p.a.c, 0.3)
+  close(p.b.c, 0)
 })

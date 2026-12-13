@@ -49,3 +49,26 @@ diff -u tests/golden/pyfa-2.71.0.json /tmp/pyfa.json
 The script calls the EOS engine directly with an in-memory pilot database.
 It stubs the wx UI import. Review the diff and its cause before changing
 independent data. Do not recalculate a Pyfa reference with Canopus.
+
+## Combat timeline
+
+The opening frame includes activations at zero elapsed time. Every 0.2 s,
+both pilots advance under the previous commands before choosing new ones.
+Movement integrates the exponential alignment curve for each command.
+Cycles finish and deal heat damage before their slots can activate again.
+The first reload event for each category marks the end of its last paid cycle.
+
+A missile keeps its launch stats, pursues the target at constant speed and
+expires at its flight limit. Application uses speed and signature on the
+impact tick. Mobile drones pursue the target after dispatch and sentries
+keep their deployment coordinates. The static graph estimates reach with
+a constant radial velocity. Turns and acceleration can change the outcome
+in a replay. Drone tracking, server tick scheduling and random rolls remain
+outside this model.
+
+Both pilots pay for their modules before energy warfare is resolved.
+Ordinary Nosferatu compare remaining GJ. The SDE supplies the override for
+bonused hulls and signature resolution for capital modules. Run
+`node --test src/shared/combatTimeline.test.mjs src/shared/dpsGraph.test.mjs`
+for analytical timing and symmetry checks. The SDE check also exercises
+Nosferatu on Cruor and Rifter and capital modules on Revelation.
