@@ -445,17 +445,21 @@ export function simulate(a: CombatPilot, b: CombatPilot, sc: CombatScenario): Co
   const A = new Side(a)
   const B = new Side(b)
   const rad = Math.PI / 180
+  // An orbit flies across the line, which way by its direction: the same sense on both sides moves them opposite ways
+  // along the shared sideways axis (they pass each other), opposite senses the same way (side by side). As the timeline flies it.
+  const headingA = sc.behaviorA === 'orbit' ? (sc.orbitDirA === -1 ? 270 : 90) : sc.headingA
+  const headingB = sc.behaviorB === 'orbit' ? (sc.orbitDirB === -1 ? 90 : 270) : sc.headingB
   const at = (d: number) => {
     const sa = sideState(A, B, d, sc.propA, sc.ewarB !== false, sc.speedA, sc.sigA)
     const sb = sideState(B, A, d, sc.propB, sc.ewarA !== false, sc.speedB, sc.sigB)
     // Sideways components along the same axis: opposite directions add up.
-    const transversal = Math.abs(sb.speed * Math.sin(sc.headingB * rad) - sa.speed * Math.sin(sc.headingA * rad))
+    const transversal = Math.abs(sb.speed * Math.sin(headingB * rad) - sa.speed * Math.sin(headingA * rad))
     const geo = (target: SideState, heading: number, sign: number): Geometry => ({
       distance: d, transversal, targetSpeed: target.speed, targetSig: target.signature,
       targetTransversal: Math.abs(target.speed * Math.sin(heading * rad)),
       receding: sign * target.speed * Math.cos(heading * rad)
     })
-    return { sa, sb, transversal, ab: geo(sb, sc.headingB, 1), ba: geo(sa, sc.headingA, -1) }
+    return { sa, sb, transversal, ab: geo(sb, headingB, 1), ba: geo(sa, headingA, -1) }
   }
 
   const now = at(sc.distance)
